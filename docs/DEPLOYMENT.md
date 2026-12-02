@@ -156,7 +156,7 @@ python3 /root/treeroot-ops/remote.py status
 2026-11-11 起使用独立拥塞控制模块 `bbrx`，上游为
 <https://github.com/nivrrex/bbrx>，固定源码提交与逐文件 SHA256 见
 `deploy/bbrx.json`。这是基于 BBR v1 的外部内核模块，不是内核自带的 `bbr`。
-当前已在 Ubuntu 24.04 的 `6.8.0-48-generic` 编译和加载验证；上游列明的验证内核为
+当前已在 Ubuntu 24.04 的 `6.8.0-48-generic`、`6.8.0-151-generic` 编译和加载验证；上游列明的验证内核为
 6.6/6.12，不能据此承诺其他内核可用。保留 `fq_codel` 和其他 TCP 参数，只切换拥塞控制。
 
 运维脚本为 `ops/bbrx.py`，在服务器 `/root/treeroot-ops/` 单独运行，不进 Web 发布白名单。
@@ -206,6 +206,10 @@ python3 /root/treeroot-ops/bbrx.py rollback --snapshot /var/backups/treeroot/bbr
 
 BBRx 只能缓解丢包下的吞吐下降，不会修复运营商线路或消除物理往返延迟。
 性能记录见 `docs/NETWORK-20261111.md`，不能把单次测速当作长期带宽保证。
+
+2026-12-02 已在 `6.8.0-151-generic` 恢复 BBRx，实测仍有严重低吞吐，见
+`docs/NETWORK-20261202.md`。重启后除检查服务状态，还应执行 `bbrx.py status`，
+核对当前内核、已安装模块内核及 `congestion_control`；服务正常退出也可能只是安全回退。
 
 ## 单账号额度与带宽限制
 

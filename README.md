@@ -24,6 +24,7 @@ python3 ops/manage.py go-update    # 构建 React/Go、预验证、备份并发�
 | [服务器信息](docs/SERVER.md) | IP、DNS、端口、服务、目录、权限、SSH 指纹 |
 | [更新与备份](docs/DEPLOYMENT.md) | 发布程序、依赖变更、备份和故障恢复 |
 | [BBRx 线路对照记录](docs/NETWORK-20261111.md) | 公司网络测速、固定源码与效果边界 |
+| [2026-12-02 网速排查](docs/NETWORK-20261202.md) | 新内核恢复 BBRx、50 Mbps 吞吐测量及原始证据 |
 | [换服务器](docs/MIGRATION.md) | 备份、恢复新机、测试、切 DNS、回退 |
 | [家庭网络](docs/HOME-GATEWAY.md) | 实际接线、Go 家庭程序、正式管理通道、高级规则和验收边界 |
 | `deploy/server.json` | 当前 IP、域名、DNS RecordId、固定软件版本 |
