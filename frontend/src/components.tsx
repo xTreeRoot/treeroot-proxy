@@ -432,7 +432,7 @@ export function UserSelect({
         { value: "", label: "全部用户" },
         ...users.map((user) => ({
           value: String(user.id),
-          label: user.name + (user.deleted ? "（已删除）" : ""),
+          label: user.name,
         })),
       ]}
     />

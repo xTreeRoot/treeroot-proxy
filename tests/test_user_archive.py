@@ -10,6 +10,8 @@ import sys
 import tempfile
 import unittest
 
+from fixture_db import initialize, database
+
 ROOT = Path(__file__).resolve().parents[1]
 GO_PANEL = os.environ.get('TREEROOT_GO_PANEL_BIN')
 BASE = 'https://testserver'
@@ -32,22 +34,15 @@ class UserArchiveTests(unittest.TestCase):
         self.xray.write_text(json.dumps({'inbounds': [{'tag': 'websocket-in', 'settings': {'clients': []}}],
                                          'outbounds': [], 'routing': {'rules': []}, 'log': {}}))
         config = self.folder / 'config.json'
-        config.write_text(json.dumps(dict(base_url=BASE, data_dir=str(self.folder), admin_username='admin',
-            admin_password_hash='', initial_uuid='fixture-uuid', initial_token='fixture-token',
-            ws_path='/fixture-ws', xray_config=str(self.xray), xray_binary=str(fake))))
+        config.write_text(json.dumps(dict(base_url=BASE, data_dir=str(self.folder), ws_path='/fixture-ws', xray_config=str(self.xray), xray_binary=str(fake))))
         self.env = dict(os.environ, TREEROOT_CONFIG=str(config))
-        subprocess.run([sys.executable, '-c', '''
-import time
-import app
-app.CONFIG['admin_password_hash']=app.password_hash('fixture-password')
-app.initialize()
-with app.database() as db:
-    db.execute('UPDATE users SET upload=123,download=456 WHERE id=1')
-    db.execute("INSERT INTO domains VALUES(1,'example.test',9,?)",(int(time.time()),))
-    db.execute("INSERT INTO events(ts,user_id,domain,port,network) VALUES(?,1,'example.test',443,'tcp')",(int(time.time()),))
-    db.execute('INSERT INTO traffic VALUES(?,1,123,456)',(int(time.time()),))
-    db.execute('INSERT INTO user_limits VALUES(1,2000,3000,400000,1)')
-'''], cwd=ROOT, env=self.env, check=True)
+        initialize(self.folder)
+        with database(self.database) as db:
+            db.execute('UPDATE users SET upload=123,download=456 WHERE id=1')
+            db.execute("INSERT INTO domains VALUES(1,'example.test',9,?)", (int(__import__('time').time()),))
+            db.execute("INSERT INTO events(ts,user_id,domain,port,network) VALUES(?,1,'example.test',443,'tcp')", (int(__import__('time').time()),))
+            db.execute('INSERT INTO traffic VALUES(?,1,123,456)', (int(__import__('time').time()),))
+            db.execute('INSERT INTO user_limits VALUES(1,2000,3000,400000,1)')
         self.start()
         self.addCleanup(self.stop)
         status, headers, data = self.request('/api/login', method='POST', body={
@@ -95,18 +90,14 @@ with app.database() as db:
                 'events': 'SELECT * FROM events', 'usage': 'SELECT * FROM limit_usage',
             }.items()}
 
-    def test_delete_restore_preserves_identity_history_and_stays_disabled(self):
+    def test_delete_preserves_identity_history_and_archives_stay_hidden(self):
         before = self.snapshot()
         self.assertEqual(self.request('/api/users/1', method='DELETE')[0], 401)
         bad_csrf = dict(self.auth, **{'X-CSRF-Token': 'wrong'})
         self.assertEqual(self.request('/api/users/1', method='DELETE', headers=bad_csrf)[0], 403)
         self.assertEqual(self.request('/api/users/1', method='DELETE', headers=self.auth)[0], 200)
         self.assertEqual(json.loads(self.request('/api/users', headers=self.auth)[2]), [])
-        archived = json.loads(self.request('/api/users?deleted=true', headers=self.auth)[2])
-        self.assertEqual(len(archived), 1)
-        self.assertTrue(archived[0]['deleted'])
-        self.assertEqual(archived[0]['enabled'], 0)
-        self.assertEqual(archived[0]['upload'] + archived[0]['download'], 579)
+        self.assertEqual(self.request('/api/users?deleted=true', headers=self.auth)[0], 422)
         self.assertEqual(self.snapshot(), before)
         for path, method, body in [('/api/users/1', 'PATCH', {'enabled': True}),
                 ('/api/users/1/reset', 'POST', {}), ('/api/users/1/limits', 'GET', None)]:
@@ -116,19 +107,12 @@ with app.database() as db:
         self.assertEqual((overview['upload'], overview['download'], overview['users']), (123, 456, 0))
         self.assertEqual(json.loads(self.request('/api/activity', headers=self.auth)[2])['total'], 1)
         self.stop()
-        self.start()  # The compatible migration is repeatable and keeps the archive across restarts.
-        self.assertEqual(len(json.loads(self.request('/api/users?deleted=true', headers=self.auth)[2])), 1)
+        self.start()
+        self.assertEqual(json.loads(self.request('/api/users', headers=self.auth)[2]), [])
+        with sqlite3.connect(self.database) as db:
+            self.assertIsNotNone(db.execute('SELECT deleted_at FROM user_archives WHERE user_id=1').fetchone())
         self.assertEqual(self.snapshot(), before)
-        self.assertEqual(self.request('/api/users/1/restore', method='POST', headers=self.auth)[0], 200)
-        restored = json.loads(self.request('/api/users', headers=self.auth)[2])[0]
-        self.assertFalse(restored['deleted'])
-        self.assertEqual(restored['enabled'], 0)
-        self.assertEqual(self.request('/sub/fixture-token/clash.yaml')[0], 404)
-        self.assertEqual(self.snapshot(), before)
-        self.assertEqual(self.request('/api/users/1', method='PATCH', body={'enabled': True}, headers=self.auth)[0], 200)
-        self.assertEqual(self.request('/sub/fixture-token/clash.yaml')[0], 200)
-        self.assertEqual(self.snapshot(), before)
-        self.assertEqual(json.loads(self.request('/api/users?deleted=true', headers=self.auth)[2]), [])
+        self.assertEqual(self.request('/api/users/1/restore', method='POST', headers=self.auth)[0], 404)
 
     def test_xray_failure_rolls_back_user_archive_and_configuration(self):
         before, config = self.snapshot(), self.xray.read_bytes()
@@ -139,5 +123,4 @@ with app.database() as db:
         users = json.loads(self.request('/api/users', headers=self.auth)[2])
         self.assertEqual(len(users), 1)
         self.assertEqual(users[0]['enabled'], 1)
-        self.assertEqual(json.loads(self.request('/api/users?deleted=true', headers=self.auth)[2]), [])
         self.assertEqual(self.request('/sub/fixture-token/clash.yaml')[0], 200)

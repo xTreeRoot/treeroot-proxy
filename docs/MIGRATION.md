@@ -7,7 +7,7 @@
 ## 1. 准备新机器和客户端
 
 - 选择干净的 **Ubuntu 24.04 x86_64 / amd64** VPS，有公网 IPv4 和 root SSH。ARM 或其他发行版需要另行适配。
-- 供应商安全组及机器防火墙放行 TCP **22、80、443**，保证 GitHub、Ubuntu 软件源和 Python 包下载可用。不要开放 10001/10085/19991/2019。
+- 供应商安全组及机器防火墙放行 TCP **22、80、443**，保证 GitHub 和 Ubuntu 软件源下载可用。不要开放 10001/10085/19991/2019。
 - 保留当前域名。先在所有 Clash/小火箭设备中，把旧 IP 订阅换成后台复制的 **`https://proxy.treeroot.top/sub/...` 域名订阅**，刷新后确认节点的服务器地址也是 `proxy.treeroot.top`。
 - 不要重置用户订阅。重置会改变 UUID/token，已有设备必须重新导入。
 - 保存本项目整个目录，尤其 `private/`；保留旧服务器直至新机验证完成。
@@ -38,7 +38,7 @@ python3 ops/manage.py --host "$NEW_IP" bootstrap --backup "$BACKUP"
 python3 ops/manage.py --host "$NEW_IP" status
 ```
 
-恢复脚本安装固定版本 Xray/Caddy、系统 venv 支持与锁定 Python 依赖；恢复配置、证书、DB、用户及服务。已有数据库时默认拒绝覆盖。恢复不改 DNS。
+恢复脚本要求完整的当前 Go 运行包及数据库结构，安装固定版本 Xray/Caddy，恢复 Go 程序、React 资源、配置、证书、DB、用户及服务；不恢复旧 Python 运行时。已有数据库时默认拒绝覆盖。恢复不改 DNS。
 
 脚本保留 UUID/token 和历史，只清理机器相关的 Xray 计数基线、日志游标、旧登录会话及登录失败记录；因此迁移后管理员重新登录即可。新机开始空 access.log，防止旧日志重复入库。
 

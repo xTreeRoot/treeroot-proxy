@@ -14,7 +14,7 @@ import subprocess
 import tempfile
 import urllib.request
 
-from remote import digest, safe_extract
+from remote import GO_PACKAGE, digest, safe_extract
 
 ROOT = Path('/root/treeroot-ops/bbrx')
 SETTINGS = Path('/root/treeroot-ops/bbrx.json')
@@ -107,7 +107,8 @@ def verified_backup(archive):
         root = Path(temporary)
         safe_extract(archive, root)
         manifest = json.loads((root / 'manifest.json').read_text())
-        required = {'config/panel.json', 'config/xray.json', 'data/panel.sqlite3'}
+        required = {'config/panel.json', 'config/xray.json', 'data/panel.sqlite3',
+                    *('app/' + name for name in GO_PACKAGE)}
         if manifest.get('format') != 1 or not required.issubset(manifest['sha256']):
             raise RuntimeError('A complete TreeRoot backup is required')
         for name, expected in manifest['sha256'].items():

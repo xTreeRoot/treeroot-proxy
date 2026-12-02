@@ -60,6 +60,9 @@ func TestHomeBrowserFixture(t *testing.T) {
 		if e != nil {
 			return e
 		}
+		if _, e := tx.Exec("INSERT INTO home_proxy_users VALUES('browser-lab',1)"); e != nil {
+			return e
+		}
 		_, e = tx.Exec("INSERT INTO home_configs VALUES('browser-lab',1,?,?)", string(raw), unixNow())
 		if e != nil {
 			return e

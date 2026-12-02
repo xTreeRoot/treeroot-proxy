@@ -16,7 +16,7 @@ import tempfile
 import urllib.request
 import zipfile
 
-from remote import APP, DATA, FILES, GO_BINARY, UNITS, backup, digest, safe_extract
+from remote import APP, DATA, GO_PACKAGE, GO_BINARY, UNITS, backup, digest, safe_extract
 
 
 def execute(*command, **kwargs):
@@ -82,12 +82,14 @@ def install(args):
             path = Path(name)
             if path.is_absolute() or '..' in path.parts or digest(root / path) != expected:
                 raise RuntimeError('Backup file checksum mismatch')
+        if any(not (root / 'app' / name).is_file() for name in GO_PACKAGE):
+            raise RuntimeError('Backup must contain the current Go runtime and all current assets')
         if exists:
             prior = backup(args.public_ip)
             print('Target rollback backup:', prior['archive'], flush=True)
         execute('apt-get', 'update')
-        execute('apt-get', 'install', '-y', 'python3-venv', 'ca-certificates', 'logrotate')
-        for service in ['treeroot-backup.timer', 'treeroot-backup.service', 'treeroot-panel', 'treeroot-limits', 'xray', 'caddy']:
+        execute('apt-get', 'install', '-y', 'ca-certificates', 'logrotate')
+        for service in ['treeroot-backup.timer', 'treeroot-backup.service', 'treeroot-panel', 'xray', 'caddy']:
             subprocess.run(['systemctl', 'stop', service], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         xray = ensure_user('xray')
         treeroot = ensure_user('treeroot')
@@ -104,23 +106,9 @@ def install(args):
         with tarfile.open(archive) as stream:
             Path('/usr/local/bin/caddy').write_bytes(stream.extractfile('caddy').read())
         Path('/usr/local/bin/caddy').chmod(0o755)
-        for name in FILES:
-            # Backups predating additive features retain their original application.
-            if name == 'limits.py' and not (root / 'app' / name).exists():
-                continue
-            if name in ('egress.py', 'egress.js', 'egress.css', 'connector.py', 'egress_proxy.py') and not (root / 'app' / name).exists() and 'egress.js' not in (root / 'app/index.html').read_text():
-                continue
-            if name == 'echarts.min.js' and not (root / 'app' / name).exists() and 'echarts.min.js' not in (root / 'app/index.html').read_text():
-                continue
-            shutil.copyfile(root / 'app' / name, APP / name)
-            os.chown(APP / name, 0, 0)
-            os.chmod(APP / name, 0o644)
-        go_runtime = (root / 'app' / GO_BINARY).is_file()
-        if go_runtime:
-            execute('install', '-o', 'root', '-g', 'root', '-m', '0755', str(root / 'app' / GO_BINARY), str(APP / GO_BINARY))
-        if not (APP / 'venv/bin/pip').exists():
-            execute('python3', '-m', 'venv', str(APP / 'venv'))
-        execute(str(APP / 'venv/bin/pip'), 'install', '--disable-pip-version-check', '-r', str(APP / 'requirements.lock'))
+        for name in GO_PACKAGE:
+            execute('install', '-o', 'root', '-g', 'root', '-m', '0755' if name == GO_BINARY else '0644',
+                    str(root / 'app' / name), str(APP / name))
         directory(DATA, treeroot.pw_uid, treeroot.pw_gid, 0o700)
         for name in ['panel.sqlite3-wal', 'panel.sqlite3-shm']:
             (DATA / name).unlink(missing_ok=True)
@@ -160,8 +148,6 @@ def install(args):
         caddyfile = (root / 'config/Caddyfile').read_text().replace(manifest['public_ip'], args.public_ip)
         Path('/etc/caddy/Caddyfile').write_text(caddyfile)
         for name in UNITS:
-            if name == 'treeroot-limits.service' and not (root / 'services' / name).exists():
-                continue
             shutil.copyfile(root / 'services' / name, Path('/etc/systemd/system') / name)
         if (root / 'egress/panel-service.conf').is_file():
             dropin = Path('/etc/systemd/system/treeroot-panel.service.d/egress.conf')
@@ -181,10 +167,6 @@ def install(args):
         execute('/usr/local/bin/caddy', 'validate', '--config', '/etc/caddy/Caddyfile')
         execute('systemctl', 'daemon-reload')
         execute('systemctl', 'enable', '--now', 'xray', 'caddy', 'treeroot-panel', 'treeroot-backup.timer')
-        if (root / 'services/treeroot-limits.service').exists() and not go_runtime:
-            execute('systemctl', 'enable', '--now', 'treeroot-limits')
-        elif (root / 'services/treeroot-limits.service').exists():
-            execute('systemctl', 'disable', 'treeroot-limits')
         print(json.dumps({'restored': True, 'users': count, 'domain': manifest['domain'],
                           'new_ip': args.public_ip, 'dns_changed': False}, ensure_ascii=False))
 

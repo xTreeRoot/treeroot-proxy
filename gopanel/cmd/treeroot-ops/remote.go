@@ -91,7 +91,7 @@ func backup() (backupInfo, error) {
 	if _, e = db.Exec("COMMIT"); e != nil {
 		return result, e
 	}
-	for _, name := range append(append(append([]string{"treeroot-go"}, assets...), connectors...), legacy...) {
+	for _, name := range append(append([]string{"treeroot-go"}, assets...), connectors...) {
 		source := filepath.Join(appDir, name)
 		if _, e = os.Stat(source); os.IsNotExist(e) {
 			continue

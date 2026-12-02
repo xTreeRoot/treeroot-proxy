@@ -292,7 +292,7 @@ func (app *panel) routes() {
 			http.ServeFile(w, r, filepath.Join(app.root, "index.html"))
 		})
 	}
-	for _, name := range []string{"app.js", "style.css", "echarts.min.js", "egress.js", "egress.css"} {
+	for _, name := range []string{"app.js", "style.css", "echarts.min.js"} {
 		app.mux.HandleFunc("GET /assets/"+name, func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Cache-Control", "public, max-age=86400")
 			if strings.HasSuffix(name, ".js") {
@@ -304,12 +304,6 @@ func (app *panel) routes() {
 		})
 	}
 	app.route("GET /sub/{token}/{kind}", false, app.subscription)
-	for _, kind := range []string{"clash.yaml", "shadowrocket"} {
-		app.route("GET /{token}/"+kind, false, func(w http.ResponseWriter, r *http.Request) (any, error) {
-			r.SetPathValue("kind", kind)
-			return app.subscription(w, r)
-		})
-	}
 }
 
 func (app *panel) subscription(w http.ResponseWriter, r *http.Request) (any, error) {

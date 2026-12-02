@@ -25,8 +25,6 @@ export type Limits = {
 };
 export type User = {
   home_gateway_id?: string | null;
-  deleted?: boolean;
-  deleted_at?: number | null;
   id: number;
   name: string;
   enabled: boolean | number;

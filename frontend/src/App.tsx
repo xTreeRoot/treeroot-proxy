@@ -250,7 +250,7 @@ function Workspace({
     "/users",
     ["users", "proxy-dashboard", "activity"].includes(page),
   );
-  const visibleUsers = (users.data || []).filter((user) => !user.deleted);
+  const visibleUsers = users.data || [];
   useEffect(() => {
     if (users.data && proxyFilter && !visibleUsers.some((user) => String(user.id) === proxyFilter))
       setProxyFilter("");

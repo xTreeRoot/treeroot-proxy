@@ -12,51 +12,12 @@ from unittest.mock import patch, Mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'ops'))
 import bootstrap
-import limits_setup
 import manage
 import remote
 import releases
 
 
 class OperationsTests(unittest.TestCase):
-    def test_limiter_install_failure_restores_config_and_service_without_resetting_db(self):
-        import json
-        import limits
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            config, unit, database = root / 'xray.json', root / 'limiter.service', root / 'panel.sqlite3'
-            original = {'api': {'services': ['HandlerService']}, 'outbounds': [
-                {'tag': 'direct', 'protocol': 'freedom'}, {'tag': 'block', 'protocol': 'blackhole'}],
-                'routing': {'rules': []}}
-            config.write_text(json.dumps(original))
-            original_bytes = config.read_bytes()
-            with closing(sqlite3.connect(database)) as db, db:
-                db.executescript('''CREATE TABLE users(id INTEGER PRIMARY KEY,email TEXT,client_uuid TEXT,
-                  enabled INTEGER,upload INTEGER,download INTEGER);
-                  CREATE TABLE traffic(ts INTEGER,user_id INTEGER,upload INTEGER,download INTEGER);
-                  CREATE TABLE state(key TEXT PRIMARY KEY,value TEXT);
-                  INSERT INTO users VALUES(1,'fixture@example.test','keep-id',1,123,456);''')
-                limits.initialize(db)
-            backup = root / 'backup.tar.gz'
-            with tarfile.open(backup, 'w:gz') as archive:
-                for name, data in [('config/xray.json', original_bytes), ('data/panel.sqlite3', database.read_bytes()),
-                                   ('manifest.json', b'{"sha256":{}}')]:
-                    info = tarfile.TarInfo(name)
-                    info.size = len(data)
-                    archive.addfile(info, io.BytesIO(data))
-            with patch.object(limits_setup, 'CONFIG', config), patch.object(limits_setup, 'UNIT', unit), \
-                 patch.object(limits_setup, 'DB', database), patch.object(limits_setup.os, 'geteuid', return_value=0), \
-                 patch.object(limits_setup.os, 'chown'), patch.object(limits_setup, 'validate'), \
-                 patch.object(limits_setup, 'run') as run, \
-                 patch.object(limits_setup.subprocess, 'run', return_value=Mock(returncode=1)):
-                run.side_effect = lambda *args: (_ for _ in ()).throw(RuntimeError('fixture restart failed')) if args == ('systemctl', 'enable', '--now', 'treeroot-limits') else ''
-                with self.assertRaisesRegex(RuntimeError, 'fixture restart failed'):
-                    limits_setup.install(backup)
-            self.assertEqual(config.read_bytes(), original_bytes)
-            self.assertFalse(unit.exists())
-            with closing(sqlite3.connect(database)) as db:
-                self.assertEqual(db.execute('SELECT client_uuid,upload,download FROM users').fetchone(), ('keep-id', 123, 456))
-                self.assertIsNone(db.execute("SELECT value FROM state WHERE key='limits_active'").fetchone())
 
     def test_cleanup_validates_two_backups_before_deleting_only_project_packages(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -120,8 +81,9 @@ class OperationsTests(unittest.TestCase):
                      'frontend/node_modules/react/package.json', 'frontend/dist/app.js',
                      'frontend/.env.json', 'frontend/private/config.json', 'frontend/coverage/index.html']:
             self.assertFalse(releases.source_allowed(name))
-        self.assertTrue(releases.source_allowed('app.py'))
+        self.assertFalse(releases.source_allowed('app.py'))
         self.assertTrue(releases.source_allowed('docs/DEPLOYMENT.md'))
+        self.assertTrue(releases.source_allowed('tests/fixtures/current-schema.sql'))
         for name in ('gopanel/main.go', 'gopanel/go.mod', 'gopanel/go.sum', 'gopanel/homegateway/model.go',
                      'gopanel/cmd/treeroot-ops/main.go', 'deploy/home/treeroot-home.init'):
             self.assertTrue(releases.source_allowed(name))
@@ -129,17 +91,13 @@ class OperationsTests(unittest.TestCase):
                      'frontend/src/styles.css', 'frontend/scripts/publish.mjs'):
             self.assertTrue(releases.source_allowed(name))
 
-    def test_health_checks_chart_bundle_only_when_page_uses_it(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            for html, expected in [('<script src="/assets/app.js"></script>', 3),
-                                   ('<script src="/assets/echarts.min.js"></script>', 4)]:
-                (root / 'index.html').write_text(html)
-                def response(url, **kwargs):
-                    return Mock(status=200, headers={'Content-Type': 'text/css' if url.endswith('.css') else 'application/javascript'})
-                with patch.object(remote, 'APP', root), patch.object(remote.urllib.request, 'urlopen', side_effect=response) as request:
-                    remote.health()
-                self.assertEqual(request.call_count, expected)
+    def test_health_requires_all_current_static_resources(self):
+        def response(url, **kwargs):
+            return Mock(status=200, headers={'Content-Type': 'text/css' if url.endswith('.css') else 'application/javascript'})
+        with patch.object(remote.urllib.request, 'urlopen', side_effect=response) as request:
+            remote.health(limits=False)
+        self.assertEqual(request.call_count, 4)
+        self.assertTrue(any(call.args[0].endswith('/echarts.min.js') for call in request.call_args_list))
 
     def test_failed_maintenance_backup_restarts_previously_active_services(self):
         with patch.object(remote.subprocess, 'run', return_value=Mock(returncode=0)), \
@@ -161,10 +119,13 @@ class OperationsTests(unittest.TestCase):
     def test_release_excludes_private_state(self):
         with tempfile.TemporaryDirectory() as temporary:
             archive = Path(temporary) / 'release.tar.gz'
-            manage.package(archive)
+            def compile_fixture(args, **kwargs):
+                Path(args[args.index('-o') + 1]).write_bytes(b'fixture Go binary')
+            with patch.object(manage, 'build_frontend'), patch.object(manage.subprocess, 'run', side_effect=compile_fixture):
+                manage.package_go(archive)
             with tarfile.open(archive) as stream:
                 names = stream.getnames()
-            self.assertEqual(set(names), set(remote.FILES))
+            self.assertEqual(set(names), set(remote.GO_PACKAGE))
             self.assertFalse(any('private' in n or 'sqlite' in n or 'config.json' in n for n in names))
 
     def test_rejects_path_traversal(self):
@@ -196,7 +157,7 @@ class OperationsTests(unittest.TestCase):
                 member.size = 1
                 stream.addfile(member, io.BytesIO(b'x'))
             with self.assertRaises(ValueError):
-                remote.safe_extract(archive, temporary, allow=remote.FILES)
+                remote.safe_extract(archive, temporary, allow=remote.GO_PACKAGE)
 
     def test_migration_preserves_identity_and_statistics(self):
         with tempfile.TemporaryDirectory() as temporary:

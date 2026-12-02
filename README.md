@@ -14,7 +14,7 @@ npm --prefix frontend ci          # 首次安装或锁文件变化后执行
 python3 ops/manage.py go-update    # 构建 React/Go、预验证、备份并发布
 ```
 
-本机需要 Python 3.12+、Go（版本见 `gopanel/go.mod`）、Node.js 20.19+ 或 22.12+、npm 与系统自带 SSH/SCP；运维脚本没有额外 pip 依赖。更新 DNS 时还需要已登录的阿里云 CLI。生产运行 Go 二进制与构建后的静态资源，不需要 Node.js；旧 Python 后端的回退依赖固定在 `requirements.lock`。
+本机需要 Python 3.12+、Go（版本见 `gopanel/go.mod`）、Node.js 20.19+ 或 22.12+、npm 与系统自带 SSH/SCP；运维脚本没有额外 pip 依赖。更新 DNS 时还需要已登录的阿里云 CLI。生产运行 Go 二进制与构建后的静态资源，不需要 Node.js。
 
 ## 文档入口
 
@@ -52,24 +52,24 @@ python3 ops/manage.py go-update    # 构建 React/Go、预验证、备份并发�
 
 统计按代理身份计算；共享订阅的设备统计会合并。流量来自 Xray 用户计数器，域名来自连接日志，不解密 HTTPS 正文、密码或完整 URL。域名列表提供连接次数，没有每域名字节统计。累计流量及域名汇总保留，分钟流量明细保存 31 天，连接明细保存 7 天。
 
-已有 IP 订阅暂时兼容，更新订阅后节点指向域名。**换服务器前应把客户端订阅链接也改成域名链接**，因为停掉旧 IP 后，旧 IP 订阅地址就无法更新了。
+订阅仅使用后台生成的 `https://proxy.treeroot.top/sub/...`，不再提供根路径旧订阅入口。
 
 ## 项目结构与验证
 
-`gopanel/` 是 Go 服务端，包含管理、订阅、采集、限流、出口接口及每日备份。`frontend/` 是 React + TypeScript + Vite 前端，按 [TailAdmin](https://github.com/TailAdmin/free-react-tailwind-admin-dashboard) 的视觉方向重做八个页面，使用 React Query、Lucide 与本地 ECharts。支持明暗主题、收起侧栏、手机抽屉导航、保留筛选与分页状态，复用原有 cookie/CSRF API。电脑端连接器与 SSH 隧道不变；原 Python 后端保留用于回退和兼容测试。
+`gopanel/` 是 Go 服务端，包含管理、订阅、采集、限流、出口接口及每日备份。`frontend/` 是 React + TypeScript + Vite 前端，按 [TailAdmin](https://github.com/TailAdmin/free-react-tailwind-admin-dashboard) 的视觉方向重做八个页面，使用 React Query、Lucide 与本地 ECharts。支持明暗主题、收起侧栏、手机抽屉导航、保留筛选与分页状态，复用原有 cookie/CSRF API。电脑端连接器与 SSH 隧道不变。
 
-`npm --prefix frontend run build` 先做 TypeScript 检查，再构建并生成根目录的 `index.html`、`app.js`、`style.css`；缓存版本由内容哈希生成。这三个文件是发布产物，请修改 `frontend/src/` 后重新构建。`go-update` 打包前自动构建前端，避免发布旧资源。字体、图标和图表均不依赖外部 CDN。旧 `egress.js` / `egress.css` 仅保留在原发布白名单以兼容历史包，React 页面不再加载它们。
+`npm --prefix frontend run build` 先做 TypeScript 检查，再构建并生成根目录的 `index.html`、`app.js`、`style.css`；缓存版本由内容哈希生成。这三个文件是发布产物，请修改 `frontend/src/` 后重新构建。`go-update` 打包前自动构建前端，避免发布旧资源。字体、图标和图表均不依赖外部 CDN。已删除旧 Python 后端、旧出口页面及历史版本入口，服务端只接受当前数据库结构与连接器心跳协议。
 
 ```bash
 npm --prefix frontend ci
 npm --prefix frontend run build
-npm --prefix frontend test
+NODE_OPTIONS=--no-experimental-webstorage npm --prefix frontend test
 mkdir -p work
 (cd gopanel && go test ./... && go build -trimpath -o ../work/treeroot-gopanel .)
-TREEROOT_GO_PANEL_BIN="$PWD/work/treeroot-gopanel" .venv/bin/python -m unittest discover -s tests -v
+NODE_OPTIONS=--no-experimental-webstorage TREEROOT_GO_PANEL_BIN="$PWD/work/treeroot-gopanel" python3 -m unittest discover -s tests -v
 ```
 
-浏览器验收可运行 `.venv/bin/python tests/ui_fixture.py`，在 `http://localhost:19994` 使用脚本内的测试账号；它在 `work/` 创建独立临时数据库，运行实际 Go 接口，不读取或改动生产数据。开发热更新用 `npm --prefix frontend run dev`，默认代理本机 `19992`，可先将该端口改为自己的测试后端端口。
+浏览器验收可运行 `python3 tests/ui_fixture.py`，在 `http://localhost:19994` 使用脚本内的测试账号；它在 `work/` 创建独立临时数据库，运行实际 Go 接口，不读取或改动生产数据。开发热更新用 `npm --prefix frontend run dev`，默认代理本机 `19992`，可先将该端口改为自己的测试后端端口。
 
 2026-10-30 已完成线上完整备份、备份哈希与 SQLite 校验，以及同版本真实更新：用户身份保留、流量不减少、Xray/Caddy 不重启。新机迁移脚本尚未在另一台 VPS 实机演练，迁移时仍须按文档先验证新机。
 
@@ -85,11 +85,11 @@ TREEROOT_GO_PANEL_BIN="$PWD/work/treeroot-gopanel" .venv/bin/python -m unittest 
 
 设备支持删除与恢复。“删除”立即撤销配对和新请求授权，记录移至“已删除设备”；恢复后保持停用，需重新配对。首次安装连接器后，登录系统自动建立 SSH 加密连接；页面的“启用并自动连接”恢复已安装连接器的连接。浏览器不能直接运行本机程序，因此新电脑第一次仍需双击下载包中的连接文件。
 
-“电脑出口详细记录”提供按电脑、记录类型、结果及域名/IP 搜索的分页表格，记录设备操作、心跳上线/中断，以及代理连接的目标、端口、方法、结果、上下行字节、耗时与失败原因。记录保留 7 天，不记录完整 URL、请求正文或 TLS 内容；出口 IP 为最近一次人工检测值。已有电脑需重新下载安装新版连接器才会开始上报连接明细；连接结束后上报，断网时在电脑本地暂存，恢复连接后重试并去重，本机队列最多保留 7 天、10,000 条。
+“电脑出口详细记录”提供按电脑、记录类型、结果及域名/IP 搜索的分页表格，记录设备操作、心跳上线/中断，以及代理连接的目标、端口、方法、结果、上下行字节、耗时与失败原因。记录保留 7 天，不记录完整 URL、请求正文或 TLS 内容；出口 IP 为最近一次人工检测值。当前连接器会开始上报连接明细；连接结束后上报，断网时在电脑本地暂存，恢复连接后重试并去重，本机队列最多保留 7 天、10,000 条。
 
-出口大盘汇总每 15 秒刷新，按连接结束时间汇总已上报记录；进行中的长连接及尚未补报的离线数据会延后入账。累计流量首次升级从仍保留的连接记录回填，以后长期保留，不随七天明细清理而减少。上传指电脑发送到目标的字节，下载指目标返回电脑的字节；成功率代表代理成功建立目标连接，不代表目标网站的业务请求成功。设备事件不计入流量和连接数，无连接时成功率显示“—”。
+出口大盘汇总每 15 秒刷新，按连接结束时间汇总已上报记录；进行中的长连接及尚未补报的离线数据会延后入账。累计流量通过事件检查点持续记账并长期保留，不随七天明细清理而减少。上传指电脑发送到目标的字节，下载指目标返回电脑的字节；成功率代表代理成功建立目标连接，不代表目标网站的业务请求成功。设备事件不计入流量和连接数，无连接时成功率显示“—”。
 
-实时上传/下载每 5 秒采样，包含正在传输的连接；连接器重启后需要两次采样建立基线。已有电脑需重新下载安装连接器才能上报实时速率。旧连接器继续兼容，页面会显示等待采样或实际覆盖的电脑数量；15 秒未收到采样即不再采用旧速率。
+实时上传/下载每 5 秒采样，包含正在传输的连接；连接器重启后需要两次采样建立基线。服务器要求当前连接器版本并校验实时样本，页面会显示等待采样或实际覆盖的电脑数量；15 秒未收到采样即不再采用旧速率。
 
 ## 源码备份包与清理
 

@@ -22,20 +22,14 @@ import urllib.request
 APP = Path('/opt/treeroot')
 DATA = Path('/var/lib/treeroot')
 ARCHIVES = Path('/var/backups/treeroot')
-FILES = ('app.py', 'app.js', 'index.html', 'style.css', 'echarts.min.js', 'backup.py',
-         'subscription-template.json', 'requirements.txt', 'requirements.lock',
-         'egress.py', 'egress.js', 'egress.css', 'connector.py', 'connector_version.py',
-         'egress_proxy.py', 'limits.py')
-# 保留新增文件前生成的源码归档，旧包仍须通过逐文件清单和哈希校验。
-LEGACY_OPTIONAL_SOURCE_FILES = {'connector_version.py', 'limits.py'}
 GO_BINARY = 'treeroot-go'
-GO_ASSETS = ('index.html', 'app.js', 'style.css', 'egress.js', 'egress.css',
-             'echarts.min.js', 'subscription-template.json')
+GO_ASSETS = ('index.html', 'app.js', 'style.css', 'echarts.min.js', 'subscription-template.json')
 CONNECTOR = ('connector.py', 'connector_version.py', 'egress_proxy.py')
-GO_PACKAGE = (GO_BINARY, *GO_ASSETS, *CONNECTOR)
+SOURCE_FILES = (*GO_ASSETS, *CONNECTOR)
+GO_PACKAGE = (GO_BINARY, *SOURCE_FILES)
 UNITS_DIR = Path('/etc/systemd/system')
 UNITS = ('xray.service', 'caddy.service', 'treeroot-panel.service',
-         'treeroot-backup.service', 'treeroot-backup.timer', 'treeroot-limits.service')
+         'treeroot-backup.service', 'treeroot-backup.timer')
 
 
 def run(*args, **kwargs):
@@ -47,11 +41,6 @@ def copy_file(source, destination):
     if source.exists():
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, destination)
-
-
-def go_active():
-    unit = UNITS_DIR / 'treeroot-panel.service'
-    return unit.exists() and f'ExecStart={APP / GO_BINARY}' in unit.read_text()
 
 
 def digest(path):
@@ -75,21 +64,13 @@ def backup(public_ip, stop_services=False):
     if not stop_services:
         return create_backup(public_ip, False)
     services = ('caddy', 'treeroot-panel', 'xray')
-    if Path('/etc/systemd/system/treeroot-limits.service').exists():
-        services += ('treeroot-limits',)
     active = [name for name in services if subprocess.run(
         ['systemctl', 'is-active', '--quiet', name]).returncode == 0]
     try:
         # Close public connections before the last statistics poll.
         run('systemctl', 'stop', 'caddy', 'treeroot-panel')
-        if go_active():
-            run('runuser', '-u', 'treeroot', '--', str(APP / GO_BINARY), '-final-poll', cwd=APP)
-        else:
-            run('runuser', '-u', 'treeroot', '--', str(APP / 'venv/bin/python'), '-c',
-                'import app; app.collect_stats(); app.collect_access()', cwd=APP)
+        run('runuser', '-u', 'treeroot', '--', str(APP / GO_BINARY), '-final-poll', cwd=APP)
         run('systemctl', 'stop', 'xray')
-        if 'treeroot-limits' in active:
-            run('systemctl', 'stop', 'treeroot-limits')
         return create_backup(public_ip, True)
     except BaseException:
         if active:
@@ -129,12 +110,10 @@ def create_backup(public_ip, stop_services):
                              ('/root/treeroot-ops/bbrx.json', 'bbrx.json'),
                              ('/root/treeroot-ops/bbrx/installed.json', 'installed.json')]:
             copy_file(source, root / 'network' / name)
-        for name in (*FILES, GO_BINARY):
+        for name in GO_PACKAGE:
+            if not (APP / name).is_file():
+                raise RuntimeError('Current runtime file missing: ' + name)
             copy_file(APP / name, root / 'app' / name)
-        if not (root / 'app/requirements.lock').exists():
-            freeze = run(str(APP / 'venv/bin/pip'), 'freeze').stdout.splitlines()
-            excluded = ('playwright==', 'greenlet==', 'pyee==')
-            (root / 'app/requirements.lock').write_text('\n'.join(v for v in freeze if not v.lower().startswith(excluded)) + '\n')
         shutil.copytree('/var/lib/caddy', root / 'caddy', ignore=shutil.ignore_patterns('locks', '*.lock'))
         configuration = json.loads((root / 'config/panel.json').read_text())
         manifest = {
@@ -158,76 +137,13 @@ def health(address='127.0.0.1:19991', assets=None, limits=True):
     response = urllib.request.urlopen(origin + '/api/me', timeout=3)
     if response.status != 200:
         raise RuntimeError('Panel health check failed')
-    resources = [('style.css', 'text/css'), ('app.js', 'javascript')]
-    html = ((assets or APP) / 'index.html').read_text()
-    for name, mime in [('echarts.min.js', 'javascript'), ('egress.js', 'javascript'), ('egress.css', 'text/css')]:
-        if name in html:
-            resources.append((name, mime))
-    for name, content_type in resources:
+    for name, content_type in [('style.css', 'text/css'), ('app.js', 'javascript'), ('echarts.min.js', 'javascript')]:
         response = urllib.request.urlopen(origin + '/assets/' + name, timeout=3)
         if response.status != 200 or content_type not in response.headers.get('Content-Type', ''):
             raise RuntimeError('Static resource check failed: ' + name)
-    if limits and (UNITS_DIR / 'treeroot-limits.service').exists():
+    if limits:
         with socket.create_connection(('127.0.0.1', 10002), timeout=2):
             pass
-
-
-def update(archive, public_ip):
-    if go_active():
-        raise RuntimeError('The Go service is active; use go-update')
-    with tempfile.TemporaryDirectory(prefix='treeroot-release-') as temporary:
-        staging = Path(temporary)
-        safe_extract(archive, staging, allow=FILES)
-        if {p.name for p in staging.iterdir()} != set(FILES):
-            raise RuntimeError('Incomplete application package')
-        for name in (name for name in FILES if name.endswith('.py')):
-            compile((staging / name).read_text(), name, 'exec')
-        requirements = (staging / 'requirements.lock').read_text().splitlines()
-        code = 'import importlib.metadata,json;print(json.dumps({v:importlib.metadata.version(v) for v in ' + repr([line.split('==')[0] for line in requirements if '==' in line]) + '}))'
-        versions = json.loads(run(str(APP / 'venv/bin/python'), '-c', code).stdout)
-        for line in requirements:
-            if '==' in line:
-                package, expected = line.split('==', 1)
-                if versions[package] != expected:
-                    raise RuntimeError('Dependency change needs a separately verified environment: ' + package)
-        snapshot = backup(public_ip)
-        rollback = staging / 'rollback'
-        rollback.mkdir()
-        for name in FILES:
-            copy_file(APP / name, rollback / name)
-        restart_limits = (Path('/etc/systemd/system/treeroot-limits.service').exists() and
-                          (not (APP / 'limits.py').exists() or digest(APP / 'limits.py') != digest(staging / 'limits.py')))
-        try:
-            run('systemctl', 'stop', 'treeroot-panel')
-            for name in FILES:
-                shutil.copyfile(staging / name, APP / name)
-                os.chown(APP / name, 0, 0)
-                os.chmod(APP / name, 0o644)
-            run('systemctl', 'start', 'treeroot-panel')
-            if restart_limits:
-                run('systemctl', 'restart', 'treeroot-limits')
-            for attempt in range(20):
-                try:
-                    health()
-                    break
-                except Exception:
-                    if attempt == 19:
-                        raise
-                    time.sleep(.5)
-        except BaseException:
-            run('systemctl', 'stop', 'treeroot-panel')
-            for name in FILES:
-                if (rollback / name).exists():
-                    shutil.copyfile(rollback / name, APP / name)
-                elif (APP / name).exists():
-                    (APP / name).unlink()
-            run('systemctl', 'start', 'treeroot-panel')
-            if restart_limits:
-                run('systemctl', 'restart', 'treeroot-limits')
-            raise
-        return {'updated': True, 'backup': snapshot, 'xray_and_caddy_restarted': False,
-                'limiter_restarted': restart_limits,
-                'sha256': {name: digest(APP / name) for name in FILES}}
 
 
 def status():
@@ -235,10 +151,7 @@ def status():
     services = {}
     for service in ('xray', 'caddy', 'treeroot-panel', 'treeroot-backup.timer'):
         services[service] = run('systemctl', 'is-active', service).stdout.strip()
-    if go_active():
-        services['treeroot-limits'] = 'integrated'
-    elif (UNITS_DIR / 'treeroot-limits.service').exists():
-        services['treeroot-limits'] = run('systemctl', 'is-active', 'treeroot-limits').stdout.strip()
+    services['socks-relay'] = 'integrated'
     with closing(sqlite3.connect(DATA / 'panel.sqlite3')) as db:
         integrity = db.execute('PRAGMA quick_check').fetchone()[0]
         users, enabled = db.execute('SELECT COUNT(*),SUM(enabled) FROM users').fetchone()
@@ -265,9 +178,7 @@ def check_candidate(staging):
         copy.execute('INSERT INTO sessions VALUES(?,?,?)',
                      (hashlib.sha256(token.encode()).hexdigest(), csrf, int(time.time()) + 60))
         before = [copy.execute(sql).fetchall() for sql in identity_sql]
-        archives_before = (copy.execute('SELECT user_id,deleted_at FROM user_archives ORDER BY user_id').fetchall()
-                           if copy.execute("SELECT 1 FROM sqlite_master WHERE name='user_archives' AND type='table'").fetchone()
-                           else [])
+        archives_before = copy.execute('SELECT user_id,deleted_at FROM user_archives ORDER BY user_id').fetchall()
     configuration.update(data_dir=str(isolated), egress_dir=str(isolated / 'egress'))
     config_file = isolated / 'config.json'
     config_file.write_text(json.dumps(configuration))
@@ -283,7 +194,7 @@ def check_candidate(staging):
             if not address.startswith('127.0.0.1:'):
                 raise RuntimeError('Go panel preflight startup failed')
             health(address, staging, limits=False)
-            for route in ('me', 'users', 'users?deleted=true', 'server', 'resources', 'overview', 'activity', 'egress',
+            for route in ('me', 'users', 'server', 'resources', 'overview', 'activity', 'egress',
                           'egress/overview', 'egress/records?search=example', 'egress/blacklist'):
                 request = urllib.request.Request(f'http://{address}/api/{route}',
                                                  headers={'Cookie': '__Host-treeroot=' + token})
@@ -323,14 +234,9 @@ def go_update(archive, public_ip):
         backup_unit = UNITS_DIR / 'treeroot-backup.service'
         for path in (panel_unit, backup_unit, *(APP / name for name in (GO_BINARY, *GO_ASSETS))):
             copy_file(path, saved / path.name)
-        previous_go = go_active()
-        limiter = 'treeroot-limits.service'
         web = 'treeroot-panel.service'
-        old_limit_enabled = subprocess.run(['systemctl', 'is-enabled', '--quiet', limiter]).returncode == 0
-        if old_limit_enabled:
-            (saved / 'enable-legacy-limiter').touch()
         try:
-            run('systemctl', 'stop', web, limiter)
+            run('systemctl', 'stop', web)
             for name in (GO_BINARY, *GO_ASSETS):
                 run('install', '-o', 'root', '-g', 'root', '-m', '0755' if name == GO_BINARY else '0644',
                     str(staging / name), str(APP / name))
@@ -339,8 +245,6 @@ def go_update(archive, public_ip):
             backup_unit.write_text(re.sub(r'^ExecStart=.*$', 'ExecStart=' + str(APP / GO_BINARY) + ' -backup',
                                          (saved / backup_unit.name).read_text(), flags=re.M))
             run('systemd-analyze', 'verify', str(panel_unit), str(backup_unit))
-            if old_limit_enabled:
-                run('systemctl', 'disable', limiter)
             run('systemctl', 'daemon-reload')
             run('systemctl', 'start', web)
             for attempt in range(20):
@@ -363,10 +267,6 @@ def go_update(archive, public_ip):
                     path.unlink(missing_ok=True)
             run('systemctl', 'daemon-reload')
             run('systemctl', 'start', web)
-            if old_limit_enabled:
-                run('systemctl', 'enable', '--now', limiter)
-            elif not previous_go and (UNITS_DIR / limiter).exists():
-                run('systemctl', 'start', limiter)
             raise
         return {'backup': snapshot, 'rollback_files': str(saved), 'runtime': 'go',
                 'connector_files_unchanged': True, **result}
@@ -402,7 +302,7 @@ def source_backups(directory):
             if (manifest['version'] != item['version'] or manifest['commit'] != item['commit']
                     or set(manifest['files']) != set(names) - {'release-manifest.json'}
                     or len(names) != len(set(names))
-                    or not (set(FILES) - LEGACY_OPTIONAL_SOURCE_FILES).issubset(names)):
+                    or not set(SOURCE_FILES).issubset(names)):
                 raise ValueError('Source backup manifest mismatch')
             for name_in_archive, expected in manifest['files'].items():
                 if hashlib.sha256(archive.extractfile(name_in_archive).read()).hexdigest() != expected:
@@ -439,7 +339,7 @@ def cleanup(apply=False):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('command', choices=['status', 'backup', 'update', 'go-update', 'cleanup'])
+    parser.add_argument('command', choices=['status', 'backup', 'go-update', 'cleanup'])
     parser.add_argument('--apply', action='store_true', help='Apply the inspected cleanup plan')
     parser.add_argument('--public-ip', default='186.244.200.45')
     parser.add_argument('--archive')
@@ -453,8 +353,6 @@ def main():
         result = backup(args.public_ip, args.stop_services)
     elif args.command == 'go-update':
         result = go_update(args.archive, args.public_ip)
-    else:
-        result = update(args.archive, args.public_ip)
     print(json.dumps(result, ensure_ascii=False))
 
 

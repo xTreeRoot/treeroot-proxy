@@ -139,7 +139,7 @@ func newPanel(cfg config, root string) (*panel, func(), error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	if err := migrate(writes); err != nil {
+	if err := prepareDatabase(writes); err != nil {
 		writes.Close()
 		return nil, nil, err
 	}
@@ -163,7 +163,7 @@ func newPanel(cfg config, root string) (*panel, func(), error) {
 	}, nil
 }
 
-func migrate(db *sql.DB) error {
+func prepareDatabase(db *sql.DB) error {
 	var mode string
 	if err := db.QueryRow("PRAGMA journal_mode=WAL").Scan(&mode); err != nil {
 		return err
@@ -171,25 +171,7 @@ func migrate(db *sql.DB) error {
 	if mode != "wal" {
 		return errors.New("database must be in WAL mode")
 	}
-	ctx := context.Background()
-	return transact(db, writeJob{ctx: ctx, run: func(tx *sql.Tx) error {
-		_, err := tx.Exec(`CREATE TABLE IF NOT EXISTS user_archives(
-            user_id INTEGER PRIMARY KEY REFERENCES users(id),deleted_at INTEGER NOT NULL);
-            CREATE TABLE IF NOT EXISTS egress_totals(
-			device_id TEXT PRIMARY KEY REFERENCES egress_devices(id),upload INTEGER NOT NULL,
-			download INTEGER NOT NULL,connections INTEGER NOT NULL,last_event_id INTEGER NOT NULL,since INTEGER NOT NULL);
-			CREATE INDEX IF NOT EXISTS egress_request_cursor ON egress_events(device_id,id) WHERE kind='request';
-			CREATE INDEX IF NOT EXISTS egress_events_device_time ON egress_events(device_id,ts);
-			CREATE INDEX IF NOT EXISTS traffic_user_time ON traffic(user_id,ts);
-			CREATE INDEX IF NOT EXISTS login_attempts_ip_time ON login_attempts(ip,ts);`)
-		if err != nil {
-			return err
-		}
-		if _, err = tx.Exec(homeSchema); err != nil {
-			return err
-		}
-		return syncTotals(tx, "")
-	}})
+	return requireCurrentSchema(db)
 }
 
 func dailyBackup(cfg config) error {

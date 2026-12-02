@@ -50,7 +50,7 @@ export function UserIdentity({
 }
 export const UserStatus = ({ user }: { user: User }) => (
   <Badge tone={user.enabled ? "success" : "neutral"}>
-    {user.deleted ? "已删除" : user.enabled ? "已启用" : "已禁用"}
+    {user.enabled ? "已启用" : "已禁用"}
   </Badge>
 );
 function LimitStatus({ limits }: { limits?: Limits }) {
@@ -114,7 +114,7 @@ export function UsersPage({
 }) {
   const [filter, setFilter] = useState("");
   const list = useRef<HTMLDivElement>(null);
-  const displayed = users.filter((user) => !user.deleted);
+  const displayed = users;
   const listLoading = loading;
   const listError = error;
   const [edit, setEdit] = useState<User | "new" | null>(null);

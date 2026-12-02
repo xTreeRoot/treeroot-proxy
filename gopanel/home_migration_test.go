@@ -10,10 +10,10 @@ import (
 	"testing"
 )
 
-func TestHomeProductionCopyMigration(t *testing.T) {
-	source := os.Getenv("TREEROOT_HOME_MIGRATION_SOURCE")
+func TestProductionCopyStartupPreservesCurrentDatabase(t *testing.T) {
+	source := os.Getenv("TREEROOT_CURRENT_DATABASE_SOURCE")
 	if source == "" {
-		t.Skip("opt-in production-copy migration")
+		t.Skip("opt-in current production-copy startup")
 	}
 	cfg, e := readConfig(source)
 	if e != nil {
@@ -43,7 +43,7 @@ func TestHomeProductionCopyMigration(t *testing.T) {
 	defer db.Close()
 	snapshot := func() map[string][32]byte {
 		result := map[string][32]byte{}
-		for _, table := range []string{"users", "admin", "sessions", "user_archives", "domains", "traffic", "egress_devices", "egress_totals", "limit_usage", "limit_daily", "user_limits", "counters", "state"} {
+		for _, table := range []string{"users", "admin", "sessions", "user_archives", "domains", "traffic", "egress_devices", "egress_totals", "limit_usage", "limit_daily", "user_limits", "counters", "state", "home_gateways", "home_proxy_users", "home_configs", "home_traffic_totals"} {
 			rows, e := query(context.Background(), db, "SELECT * FROM "+table+" ORDER BY rowid")
 			if e != nil {
 				t.Fatalf("cannot fingerprint %s", table)
@@ -55,8 +55,8 @@ func TestHomeProductionCopyMigration(t *testing.T) {
 	}
 	before := snapshot()
 	for range 2 {
-		if e = migrate(db); e != nil {
-			t.Fatal("candidate migration failed")
+		if e = prepareDatabase(db); e != nil {
+			t.Fatal("current database validation failed")
 		}
 		for table, hash := range snapshot() {
 			if hash != before[table] {
@@ -67,10 +67,7 @@ func TestHomeProductionCopyMigration(t *testing.T) {
 		if e = db.QueryRow("PRAGMA integrity_check").Scan(&check); e != nil || check != "ok" {
 			t.Fatal("copy integrity failed")
 		}
-		var n int
-		if e = db.QueryRow("SELECT COUNT(*) FROM home_gateways").Scan(&n); e != nil || n != 0 {
-			t.Fatal("migration generated gateway data")
-		}
+
 	}
-	t.Log(fmt.Sprintf("Compatible migration repeated; %d existing table fingerprints unchanged; SQLite integrity ok", len(before)))
+	t.Log(fmt.Sprintf("Current database validation repeated; %d existing table fingerprints unchanged; SQLite integrity ok", len(before)))
 }
