@@ -20,6 +20,13 @@ it("shows NAS entry and keeps remote SMB separate from the web switch", async ()
   expect(await screen.findByText("nas.example.test")).toBeTruthy();
   expect(container.querySelectorAll("h1,h2")).toHaveLength(0);
   expect((screen.getByRole("button", { name: /Mac 连接包/ }) as HTMLButtonElement).disabled).toBe(false);
+  const opened = vi.spyOn(window, "open").mockReturnValue(null);
+  const clicks = userEvent.setup();
+  await clicks.click(screen.getByRole("button", { name: "实时同步" }));
+  expect(opened).toHaveBeenLastCalledWith("https://nas.example.test/?sync=pair", "_blank", "noopener,noreferrer");
+  await clicks.click(screen.getByRole("button", { name: "Mac 同步助手" }));
+  expect(opened).toHaveBeenLastCalledWith("https://nas.example.test/static/desktop-v1/downloads/TreeRoot-Sync-Mac.zip?v=0.2.0", "_blank", "noopener,noreferrer");
+  opened.mockRestore();
   const user = userEvent.setup(); await user.click(screen.getByRole("switch", { name: "远程 SMB 开关" }));
   expect(await screen.findByRole("dialog")).toBeTruthy();
   await user.keyboard("{Escape}"); expect(writes).toHaveLength(0);

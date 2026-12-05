@@ -40,6 +40,8 @@ export function NasPage({ active }: { active: boolean }) {
         <Space wrap>
           <Button disabled={!!pending} onClick={() => status.refetch()}><RefreshCw size={15} />检测</Button>
           <Button disabled={!value.web_enabled || !value.url} onClick={() => value.url && window.open(value.url, "_blank", "noopener,noreferrer")}><ExternalLink size={15} />打开 NAS</Button>
+          <Button disabled={!value.web_enabled || !value.url} onClick={() => value.url && window.open(`${value.url}/?sync=pair`, "_blank", "noopener,noreferrer")}><ExternalLink size={15} />实时同步</Button>
+          <Button disabled={!value.web_enabled || !value.url} onClick={() => value.url && window.open(`${value.url}/static/desktop-v1/downloads/TreeRoot-Sync-Mac.zip?v=0.2.0`, "_blank", "noopener,noreferrer")}><Download size={15} />Mac 同步助手</Button>
           <Button variant="primary" busy={pending === "download"} disabled={!value.mount_bundle || !value.smb_enabled || !!pending} onClick={() => run("download", download)}><Download size={15} />Mac 连接包</Button>
           <Button onClick={() => run("copy", async () => { await navigator.clipboard.writeText(value.mount_url); ui.notify("已复制"); })}><Copy size={15} />复制挂载地址</Button>
         </Space>
