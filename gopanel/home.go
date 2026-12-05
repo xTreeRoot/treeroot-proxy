@@ -14,31 +14,11 @@ import (
 	hg "treeroot/gopanel/homegateway"
 )
 
-const homeSchema = `
-CREATE TABLE IF NOT EXISTS home_gateways(
- id TEXT PRIMARY KEY,name TEXT NOT NULL,created INTEGER NOT NULL,enabled INTEGER NOT NULL DEFAULT 1,
- agent_hash TEXT NOT NULL DEFAULT '',pair_hash TEXT NOT NULL DEFAULT '',pair_expires INTEGER NOT NULL DEFAULT 0,
- last_seen INTEGER NOT NULL DEFAULT 0,version TEXT NOT NULL DEFAULT '',applied INTEGER NOT NULL DEFAULT 0,
- error TEXT NOT NULL DEFAULT '',status TEXT NOT NULL DEFAULT '{}',capabilities TEXT NOT NULL DEFAULT '{}',revision INTEGER NOT NULL DEFAULT 1);
-CREATE TABLE IF NOT EXISTS home_configs(gateway_id TEXT NOT NULL REFERENCES home_gateways(id),revision INTEGER NOT NULL,body TEXT NOT NULL,created INTEGER NOT NULL,PRIMARY KEY(gateway_id,revision));
-CREATE TABLE IF NOT EXISTS home_boots(gateway_id TEXT NOT NULL REFERENCES home_gateways(id),boot TEXT NOT NULL,sequence INTEGER NOT NULL,PRIMARY KEY(gateway_id,boot));
-CREATE TABLE IF NOT EXISTS home_devices(gateway_id TEXT NOT NULL REFERENCES home_gateways(id),mac TEXT NOT NULL,body TEXT NOT NULL,last_seen INTEGER NOT NULL,upload INTEGER NOT NULL,download INTEGER NOT NULL,PRIMARY KEY(gateway_id,mac));
-CREATE TABLE IF NOT EXISTS home_events(gateway_id TEXT NOT NULL REFERENCES home_gateways(id),event_id TEXT NOT NULL,ts INTEGER NOT NULL,mac TEXT NOT NULL,target TEXT NOT NULL,rule_id TEXT NOT NULL,action TEXT NOT NULL,body TEXT NOT NULL,PRIMARY KEY(gateway_id,event_id));
-CREATE INDEX IF NOT EXISTS home_events_time ON home_events(gateway_id,ts DESC);
-CREATE TABLE IF NOT EXISTS home_tasks(id TEXT PRIMARY KEY,gateway_id TEXT NOT NULL REFERENCES home_gateways(id),kind TEXT NOT NULL,created INTEGER NOT NULL,expires INTEGER NOT NULL,state TEXT NOT NULL,payload TEXT NOT NULL,detail TEXT NOT NULL DEFAULT '',finished INTEGER NOT NULL DEFAULT 0);
-CREATE INDEX IF NOT EXISTS home_tasks_pending ON home_tasks(gateway_id,state,expires);
-CREATE TABLE IF NOT EXISTS home_audit(id INTEGER PRIMARY KEY,gateway_id TEXT NOT NULL,ts INTEGER NOT NULL,action TEXT NOT NULL,detail TEXT NOT NULL);
-` + homeTrafficSchema + homeProxySchema
-
 func (app *panel) routesHome() {
 	app.route("GET /api/home", true, app.report(app.homeList))
 	app.route("POST /api/home", true, app.homeCreate)
-	app.route("GET /api/home/nodes", true, app.report(func(ctx context.Context, tx *sql.Tx, r *http.Request) (any, error) {
-		return query(ctx, tx, `SELECT u.id,u.name FROM users u LEFT JOIN user_archives a ON a.user_id=u.id WHERE u.enabled=1 AND a.user_id IS NULL ORDER BY u.id`)
-	}))
 	app.route("POST /api/home/{id}/pair-code", true, app.homePairCode)
 	app.route("POST /api/home/{id}/revoke", true, app.homeRevoke)
-	app.route("POST /api/home/{id}/proxy-user", true, app.homeEnsureProxy)
 	app.route("GET /api/home/{id}/nodes", true, app.report(func(ctx context.Context, tx *sql.Tx, r *http.Request) (any, error) {
 		nodes, e := gatewayNodes(ctx, tx, r.PathValue("id"))
 		if e != nil {

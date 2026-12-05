@@ -9,16 +9,10 @@ import (
 	hg "treeroot/gopanel/homegateway"
 )
 
-const homeTrafficSchema = `
-CREATE TABLE IF NOT EXISTS home_traffic_totals(gateway_id TEXT NOT NULL,route TEXT NOT NULL,upload INTEGER NOT NULL,download INTEGER NOT NULL,started INTEGER NOT NULL,last_seen INTEGER NOT NULL,speed_upload REAL,speed_download REAL,PRIMARY KEY(gateway_id,route));
-CREATE TABLE IF NOT EXISTS home_traffic_checkpoints(gateway_id TEXT NOT NULL,generation TEXT NOT NULL,route TEXT NOT NULL,upload INTEGER NOT NULL,download INTEGER NOT NULL,boot TEXT NOT NULL,monotonic INTEGER NOT NULL,sampled INTEGER NOT NULL,PRIMARY KEY(gateway_id,generation,route));
-CREATE TABLE IF NOT EXISTS home_traffic_minutes(gateway_id TEXT NOT NULL,route TEXT NOT NULL,bucket INTEGER NOT NULL,upload INTEGER NOT NULL,download INTEGER NOT NULL,PRIMARY KEY(gateway_id,route,bucket));
-`
-
 func validateHomeTraffic(s *hg.TrafficSample) error {
 	if s == nil {
-		return nil
-	} // Compatible with already-installed agents.
+		return failure(422, "家庭流量采样不能为空")
+	}
 	if len(s.Generation) < 16 || len(s.Generation) > 64 || s.At < 0 || s.At > time.Now().Add(5*time.Minute).UnixMilli() || s.Monotonic < 0 || s.Started < 0 || s.Started > unixNow()+300 || len(s.Routes) != 2 {
 		return failure(422, "家庭流量采样无效")
 	}
@@ -32,9 +26,6 @@ func validateHomeTraffic(s *hg.TrafficSample) error {
 	return nil
 }
 func storeHomeTraffic(ctx context.Context, tx *sql.Tx, id string, s hg.Sync) error {
-	if s.Traffic == nil {
-		return nil
-	}
 	t := s.Traffic
 	now := unixNow()
 	for _, v := range t.Routes {

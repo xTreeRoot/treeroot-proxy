@@ -38,9 +38,9 @@
 
 ## 流量与专属账号
 
-新增兼容表 home_proxy_users，将每个网关与真实 users 身份一对一绑定。新建网关和代理身份同事务完成，沿用现有 Xray 校验、Handler API、限额路由与失败回滚。旧网关通过 POST /api/home/{id}/proxy-user 幂等绑定，原代理规则切换至新身份，直连、封禁及历史保留。专属用户禁止删除、停用和重置，避免网关凭据或账本失效；当前家庭正式绑定账号14，名称“家庭 · Mac mini 家庭网关”。从切换起按 Xray 实际代理字节进入代理大盘；此前记在旧账号的流量不搬移或重复加总。
+当前使用 home_proxy_users，将每个网关与真实 users 身份一对一绑定。新建网关和代理身份同事务完成，沿用现有 Xray 校验、Handler API、限额路由与失败回滚。网关创建时即绑定专属身份，不保留旧网关补绑定接口。专属用户禁止删除、停用和重置，避免网关凭据或账本失效；当前家庭正式绑定账号14，名称“家庭 · Mac mini 家庭网关”。从切换起按 Xray 实际代理字节进入代理大盘；此前记在旧账号的流量不搬移或重复加总。
 
-新增 home_traffic_totals、home_traffic_checkpoints、home_traffic_minutes，按累计检查点、generation 和同步帧序号同事务去重。家庭大盘取独立 inet treeroot_traffic 表的 WAN IP 字节（含协议开销和重传），分别统计实际直连/VPS上下行。表不随设备策略重建而清零；账本重启保留，旧 agent 缺少采样仍兼容。管理 HTTPS 和 HC 健康探测无标记，不计入家庭 WAN；共享 DNS 随实际解析路径可能计入。
+新增 home_traffic_totals、home_traffic_checkpoints、home_traffic_minutes，按累计检查点、generation 和同步帧序号同事务去重。家庭大盘取独立 inet treeroot_traffic 表的 WAN IP 字节（含协议开销和重传），分别统计实际直连/VPS上下行。表不随设备策略重建而清零；账本重启保留，所有同步帧必须携带当前采样。管理 HTTPS 和 HC 健康探测无标记，不计入家庭 WAN；共享 DNS 随实际解析路径可能计入。
 
 家庭 WAN 计量与 Xray 应用层代理字节不同，不应逐字节相等，更不能把 WAN 累计再加到 users。直连不计代理账本。新计量从安装 home.3 起开始，未追造过去流量。分钟明细31天、累计长期保留；离线补报按上报时刻展示，切7天不影响24小时卡片。速率从单调时钟和累计差分计算，重启/离线/stale显示空值。
 
@@ -50,7 +50,7 @@
 
 ## 实现入口
 
-- `gopanel/home.go`：新增 home_* 兼容表、原认证/CSRF/有界写队列、一次性配对和撤销、序号确认、事件去重、历史配置和有限任务。
+- `gopanel/home.go`：当前 home_* 表结构、原认证/CSRF/有界写队列、一次性配对和撤销、序号确认、事件去重、历史配置和有限任务。
 - `gopanel/homegateway/`：结构化校验、规则编译与高级导入、独立 nft 表、来源绑定、DHCP 保留地址、用量账本、连接观察、主动 HTTPS 同步、任务超时和持久回退。
 - `gopanel/homeap/`：仅针对已核实 TP-LINK 的私有接口，验证 MAC、登录、无线设置和重启操作；无线更改保存快照并有独立回退进程。
 - `gopanel/cmd/home-gateway/`：OpenWrt ARM64 agent；生产程序 `/usr/bin/home-gateway`，配置和状态 `/etc/treeroot-home-production/`，procd 单元 `/etc/init.d/treeroot-home`。旧测试单元 treeroot-home-e2e 已停止并禁用。
@@ -73,7 +73,7 @@ work/treeroot-ops -root "$PWD" ship
 
 12 项前端测试、Go 全量和 race 测试、12 项原运维测试通过。UI 在 Codex 内浏览器验证过设备编辑、规则保存/删除确认与 Esc、记录筛选/分页、高级 YAML 预览/应用、无线弹窗、桌面/手机布局；无控制台错误。浏览器验收库与生产数据库分离。
 
-正式发布前在生产一致副本上校验原身份、会话、统计、额度及既有 home_* 表指纹不变，允许新增空表；发布创建完整备份，确认身份和连接器保留、累计数不减少、SQLite 完整性及服务状态。备份下载至 private/backups 并验证逐文件哈希，JS/CSS检查状态和 MIME。代码回退须保留新增 home_* 表及最新数据库，不重新初始化用户或配对。旧版本不理解专属绑定保护，回退期间不得重置或归档专属账号。
+正式发布前在生产一致副本上校验原身份、会话、统计、额度及既有 home_* 表指纹不变，要求完整当前结构；发布创建完整备份，确认身份和连接器保留、累计数不减少、SQLite 完整性及服务状态。备份下载至 private/backups 并验证逐文件哈希，JS/CSS检查状态和 MIME。代码回退须保留新增 home_* 表及最新数据库，不重新初始化用户或配对。回退必须保留专属绑定保护，不重置或归档专属账号。
 
 临时浏览器验收：`cd gopanel && TREEROOT_HOME_UI=1 go test -run '^TestHomeBrowserFixture$' -v -timeout 2h`。只绑定 localhost:19994，使用独立临时库。
 

@@ -28,7 +28,6 @@ import (
 var hex32 = regexp.MustCompile(`^[a-f0-9]{32}$`)
 var domainPattern = regexp.MustCompile(`^[a-zA-Z0-9.:%_-]{0,253}$`)
 var methodPattern = regexp.MustCompile(`^[A-Z]{0,16}$`)
-var versionPattern = regexp.MustCompile(`^v[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]+$`)
 var hostLabel = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
 var ipv4Pattern = regexp.MustCompile(`(?:[0-9]{1,3}\.){3}[0-9]{1,3}`)
 
@@ -438,16 +437,16 @@ func (app *panel) heartbeat(_ http.ResponseWriter, r *http.Request) (any, error)
 	var body struct {
 		Records []connectionRecord
 		Traffic *egressTraffic
-		Version *string `json:"driver_version"`
+		Version string `json:"driver_version"`
 	}
 	if err := decode(r, &body); err != nil {
 		return nil, err
 	}
-	if len(body.Records) > 100 || body.Version != nil && (len(*body.Version) > 32 || !versionPattern.MatchString(*body.Version)) {
+	if len(body.Records) > 100 || body.Version != app.version {
 		return nil, failure(422, "心跳参数无效")
 	}
 	t := body.Traffic
-	if t != nil && (!hex32.MatchString(t.Run) || t.Sampled < 0 || t.Upload < 0 || t.Upload > maxSafeInt || t.Download < 0 || t.Download > maxSafeInt) {
+	if t == nil || !hex32.MatchString(t.Run) || t.Sampled < 0 || t.Upload < 0 || t.Upload > maxSafeInt || t.Download < 0 || t.Download > maxSafeInt {
 		return nil, failure(422, "流量样本无效")
 	}
 	accepted := make([]string, 0, len(body.Records))
@@ -499,7 +498,7 @@ func (app *panel) heartbeat(_ http.ResponseWriter, r *http.Request) (any, error)
 				return err
 			}
 		}
-		if _, err := tx.Exec(`UPDATE egress_devices SET last_seen=?,driver_version=COALESCE(?,driver_version) WHERE id=?`, now, body.Version, id); err != nil {
+		if _, err := tx.Exec(`UPDATE egress_devices SET last_seen=?,driver_version=? WHERE id=?`, now, body.Version, id); err != nil {
 			return err
 		}
 		rows, err := query(ctx, tx, "SELECT host FROM egress_blacklist WHERE enabled=1 ORDER BY host,id")
@@ -511,9 +510,7 @@ func (app *panel) heartbeat(_ http.ResponseWriter, r *http.Request) (any, error)
 		}
 		return nil
 	}, func() {
-		if t != nil {
-			app.sampleEgress(id, *t, now)
-		}
+		app.sampleEgress(id, *t, now)
 	})
 	return row{"ok": true, "accepted": accepted, "blacklist": hosts}, err
 }

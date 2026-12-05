@@ -1,0 +1,622 @@
+{
+  "server_ipv4": "186.244.200.45",
+  "expected_bandwidth_Mbps": 50,
+  "test_origin": "VPS terminal; IPv4; curl --noproxy *; no local proxy, Xray or TreeRoot relay",
+  "time_zone": "Asia/Shanghai",
+  "initial_samples": [
+    {
+      "source": "console output transcribed from this session",
+      "url": "https://speed.cloudflare.com/__down?bytes=1048576",
+      "http_code": 200,
+      "curl_exit": 0,
+      "size_download": 1048576,
+      "time_total": 2.734844,
+      "speed_download": 383413
+    },
+    {
+      "source": "console output transcribed from this session",
+      "url": "https://github.com/caddyserver/caddy/releases/download/v2.11.7/caddy_2.11.7_linux_amd64.tar.gz",
+      "http_code": 206,
+      "curl_exit": 28,
+      "requested_range_bytes": 2097152,
+      "size_download": 425966,
+      "time_total": 8.025889,
+      "speed_download": 53073
+    },
+    {
+      "source": "console output transcribed from this session",
+      "url": "https://archive.ubuntu.com/ubuntu/ls-lR.gz",
+      "http_code": 206,
+      "curl_exit": 0,
+      "size_download": 2097152,
+      "time_total": 4.490565,
+      "speed_download": 467012
+    }
+  ],
+  "download_measurements": [
+    {
+      "kind": "environment",
+      "utc": "2026-12-02T06:46:12.428223+00:00",
+      "cc": "bbrx",
+      "unit": "speed_download and aggregate_Bps are bytes per second; Mbps = Bps * 8 / 1000000"
+    },
+    {
+      "test": "cloudflare_single",
+      "index": 0,
+      "url": "https://speed.cloudflare.com/__down?bytes=4194304",
+      "utc": "2026-12-02T06:46:24.555984+00:00",
+      "curl_exit": 28,
+      "stderr": "curl: (28) Operation timed out after 12005 milliseconds with 266905 out of 4194304 bytes received",
+      "http_code": 200,
+      "size_download": 266905,
+      "speed_download": 22231,
+      "time_namelookup": 0.006295,
+      "time_connect": 0.008681,
+      "time_appconnect": 0.233246,
+      "time_starttransfer": 0.274113,
+      "time_total": 12.005556,
+      "remote_ip": "172.66.0.218"
+    },
+    {
+      "test": "cloudflare_parallel",
+      "index": 1,
+      "url": "https://speed.cloudflare.com/__down?bytes=4194304",
+      "utc": "2026-12-02T06:46:36.607806+00:00",
+      "curl_exit": 28,
+      "stderr": "curl: (28) Operation timed out after 12000 milliseconds with 491520 out of 4194304 bytes received",
+      "http_code": 200,
+      "size_download": 491520,
+      "speed_download": 40957,
+      "time_namelookup": 0.001992,
+      "time_connect": 0.024808,
+      "time_appconnect": 0.119431,
+      "time_starttransfer": 0.157881,
+      "time_total": 12.000853,
+      "remote_ip": "172.66.0.218"
+    },
+    {
+      "test": "cloudflare_parallel",
+      "index": 3,
+      "url": "https://speed.cloudflare.com/__down?bytes=4194304",
+      "utc": "2026-12-02T06:46:36.616504+00:00",
+      "curl_exit": 28,
+      "stderr": "curl: (28) Operation timed out after 12000 milliseconds with 316314 out of 4194304 bytes received",
+      "http_code": 200,
+      "size_download": 316314,
+      "speed_download": 26357,
+      "time_namelookup": 0.00376,
+      "time_connect": 1.022894,
+      "time_appconnect": 1.284343,
+      "time_starttransfer": 1.326195,
+      "time_total": 12.000992,
+      "remote_ip": "172.66.0.218"
+    },
+    {
+      "test": "cloudflare_parallel",
+      "index": 0,
+      "url": "https://speed.cloudflare.com/__down?bytes=4194304",
+      "utc": "2026-12-02T06:46:36.622168+00:00",
+      "curl_exit": 28,
+      "stderr": "curl: (28) Operation timed out after 12000 milliseconds with 21083 out of 4194304 bytes received",
+      "http_code": 200,
+      "size_download": 21083,
+      "speed_download": 1756,
+      "time_namelookup": 0.003738,
+      "time_connect": 1.020438,
+      "time_appconnect": 1.277141,
+      "time_starttransfer": 1.323667,
+      "time_total": 12.001007,
+      "remote_ip": "162.159.140.220"
+    },
+    {
+      "test": "cloudflare_parallel",
+      "index": 2,
+      "url": "https://speed.cloudflare.com/__down?bytes=4194304",
+      "utc": "2026-12-02T06:46:36.634238+00:00",
+      "curl_exit": 28,
+      "stderr": "curl: (28) Operation timed out after 12002 milliseconds with 1887936 out of 4194304 bytes received",
+      "http_code": 200,
+      "size_download": 1887936,
+      "speed_download": 157300,
+      "time_namelookup": 0.001075,
+      "time_connect": 0.003442,
+      "time_appconnect": 0.233877,
+      "time_starttransfer": 0.299066,
+      "time_total": 12.002124,
+      "remote_ip": "162.159.140.220"
+    },
+    {
+      "test": "cloudflare_parallel_total",
+      "connections": 4,
+      "received_bytes": 2716853,
+      "wall_seconds": 12.079810158000328,
+      "aggregate_Bps": 224908.58419663637,
+      "aggregate_Mbps": 1.799268673573091,
+      "completed": 0
+    },
+    {
+      "test": "ubuntu_single",
+      "index": 0,
+      "url": "https://archive.ubuntu.com/ubuntu/ls-lR.gz",
+      "utc": "2026-12-02T06:46:48.667499+00:00",
+      "curl_exit": 28,
+      "stderr": "curl: (28) Operation timed out after 12000 milliseconds with 2940892 out of 4194304 bytes received",
+      "http_code": 206,
+      "size_download": 2940892,
+      "speed_download": 245065,
+      "time_namelookup": 0.004094,
+      "time_connect": 2.012011,
+      "time_appconnect": 2.082231,
+      "time_starttransfer": 2.095455,
+      "time_total": 12.000456,
+      "remote_ip": "172.66.152.176"
+    },
+    {
+      "test": "ubuntu_parallel",
+      "index": 2,
+      "url": "https://archive.ubuntu.com/ubuntu/ls-lR.gz",
+      "utc": "2026-12-02T06:47:00.576754+00:00",
+      "curl_exit": 0,
+      "stderr": "",
+      "http_code": 206,
+      "size_download": 4194304,
+      "speed_download": 353880,
+      "time_namelookup": 0.01775,
+      "time_connect": 0.02283,
+      "time_appconnect": 0.088453,
+      "time_starttransfer": 0.32731,
+      "time_total": 11.852326,
+      "remote_ip": "104.20.28.246"
+    },
+    {
+      "test": "ubuntu_parallel",
+      "index": 1,
+      "url": "https://archive.ubuntu.com/ubuntu/ls-lR.gz",
+      "utc": "2026-12-02T06:47:00.719796+00:00",
+      "curl_exit": 28,
+      "stderr": "curl: (28) Operation timed out after 12000 milliseconds with 530150 out of 4194304 bytes received",
+      "http_code": 206,
+      "size_download": 530150,
+      "speed_download": 44182,
+      "time_namelookup": 0.019422,
+      "time_connect": 1.042232,
+      "time_appconnect": 1.273406,
+      "time_starttransfer": 1.51052,
+      "time_total": 11.999081,
+      "remote_ip": "104.20.28.246"
+    },
+    {
+      "test": "ubuntu_parallel",
+      "index": 0,
+      "url": "https://archive.ubuntu.com/ubuntu/ls-lR.gz",
+      "utc": "2026-12-02T06:47:00.723446+00:00",
+      "curl_exit": 28,
+      "stderr": "curl: (28) Operation timed out after 12002 milliseconds with 217983 out of 4194304 bytes received",
+      "http_code": 206,
+      "size_download": 217983,
+      "speed_download": 18161,
+      "time_namelookup": 0.02223,
+      "time_connect": 0.027342,
+      "time_appconnect": 0.282101,
+      "time_starttransfer": 0.30266,
+      "time_total": 12.002286,
+      "remote_ip": "104.20.28.246"
+    },
+    {
+      "test": "ubuntu_parallel",
+      "index": 3,
+      "url": "https://archive.ubuntu.com/ubuntu/ls-lR.gz",
+      "utc": "2026-12-02T06:47:00.745703+00:00",
+      "curl_exit": 28,
+      "stderr": "curl: (28) Operation timed out after 12002 milliseconds with 349907 out of 4194304 bytes received",
+      "http_code": 206,
+      "size_download": 349907,
+      "speed_download": 29153,
+      "time_namelookup": 0.005725,
+      "time_connect": 1.021208,
+      "time_appconnect": 1.266506,
+      "time_starttransfer": 1.494808,
+      "time_total": 12.002146,
+      "remote_ip": "104.20.28.246"
+    },
+    {
+      "test": "ubuntu_parallel_total",
+      "connections": 4,
+      "received_bytes": 5292344,
+      "wall_seconds": 12.079072321008425,
+      "aggregate_Bps": 438141.59393642633,
+      "aggregate_Mbps": 3.5051327514914106,
+      "completed": 1
+    },
+    {
+      "test": "github_single",
+      "index": 0,
+      "url": "https://github.com/caddyserver/caddy/releases/download/v2.11.7/caddy_2.11.7_linux_amd64.tar.gz",
+      "utc": "2026-12-02T06:47:12.782691+00:00",
+      "curl_exit": 28,
+      "stderr": "curl: (28) Operation timed out after 10587 milliseconds with 1819648 out of 4194304 bytes received",
+      "http_code": 206,
+      "size_download": 1819648,
+      "speed_download": 151626,
+      "time_namelookup": 0.011621,
+      "time_connect": 1.056269,
+      "time_appconnect": 1.169966,
+      "time_starttransfer": 1.520714,
+      "time_total": 12.000851,
+      "remote_ip": "185.199.110.133"
+    },
+    {
+      "test": "github_parallel",
+      "index": 2,
+      "url": "https://github.com/caddyserver/caddy/releases/download/v2.11.7/caddy_2.11.7_linux_amd64.tar.gz",
+      "utc": "2026-12-02T06:47:24.852682+00:00",
+      "curl_exit": 28,
+      "stderr": "curl: (28) Operation timed out after 11703 milliseconds with 928759 out of 4194304 bytes received",
+      "http_code": 206,
+      "size_download": 928759,
+      "speed_download": 77354,
+      "time_namelookup": 0.002861,
+      "time_connect": 0.051051,
+      "time_appconnect": 0.268559,
+      "time_starttransfer": 0.483444,
+      "time_total": 12.006489,
+      "remote_ip": "185.199.110.133"
+    },
+    {
+      "test": "github_parallel",
+      "index": 3,
+      "url": "https://github.com/caddyserver/caddy/releases/download/v2.11.7/caddy_2.11.7_linux_amd64.tar.gz",
+      "utc": "2026-12-02T06:47:24.870689+00:00",
+      "curl_exit": 28,
+      "stderr": "curl: (28) Operation timed out after 9759 milliseconds with 879598 out of 4194304 bytes received",
+      "http_code": 206,
+      "size_download": 879598,
+      "speed_download": 73288,
+      "time_namelookup": 0.011957,
+      "time_connect": 0.050379,
+      "time_appconnect": 0.229713,
+      "time_starttransfer": 2.375456,
+      "time_total": 12.001881,
+      "remote_ip": "185.199.111.133"
+    },
+    {
+      "test": "github_parallel",
+      "index": 1,
+      "url": "https://github.com/caddyserver/caddy/releases/download/v2.11.7/caddy_2.11.7_linux_amd64.tar.gz",
+      "utc": "2026-12-02T06:47:24.879710+00:00",
+      "curl_exit": 28,
+      "stderr": "curl: (28) Operation timed out after 10475 milliseconds with 524288 out of 4194304 bytes received",
+      "http_code": 206,
+      "size_download": 524288,
+      "speed_download": 43598,
+      "time_namelookup": 0.002908,
+      "time_connect": 1.065561,
+      "time_appconnect": 1.678991,
+      "time_starttransfer": 1.874588,
+      "time_total": 12.02549,
+      "remote_ip": "185.199.109.133"
+    },
+    {
+      "test": "github_parallel",
+      "index": 0,
+      "url": "https://github.com/caddyserver/caddy/releases/download/v2.11.7/caddy_2.11.7_linux_amd64.tar.gz",
+      "utc": "2026-12-02T06:47:25.201797+00:00",
+      "curl_exit": 28,
+      "stderr": "curl: (28) Operation timed out after 11483 milliseconds with 633829 out of 4194304 bytes received",
+      "http_code": 206,
+      "size_download": 633829,
+      "speed_download": 51268,
+      "time_namelookup": 0.00366,
+      "time_connect": 0.047722,
+      "time_appconnect": 0.753055,
+      "time_starttransfer": 1.199015,
+      "time_total": 12.362875,
+      "remote_ip": "185.199.108.133"
+    },
+    {
+      "test": "github_parallel_total",
+      "connections": 4,
+      "received_bytes": 2966474,
+      "wall_seconds": 12.419738288968801,
+      "aggregate_Bps": 238851.57086078209,
+      "aggregate_Mbps": 1.9108125668862568,
+      "completed": 0
+    }
+  ],
+  "tcp_connection_measurements": [
+    {
+      "test": "low_rate_icmp",
+      "target": "1.1.1.1",
+      "pps": 1,
+      "summary": "\n--- 1.1.1.1 ping statistics ---\n20 packets transmitted, 11 received, 45% packet loss, time 19319ms\nrtt min/avg/max/mdev = 1.209/1.484/2.698/0.404 ms"
+    },
+    {
+      "test": "tcp_connect",
+      "target": "172.66.0.218",
+      "port": 443,
+      "timeout_seconds": 2,
+      "attempts": [
+        {
+          "ok": true,
+          "ms": 5.602
+        },
+        {
+          "ok": true,
+          "ms": 1023.861
+        },
+        {
+          "ok": true,
+          "ms": 1029.301
+        },
+        {
+          "ok": true,
+          "ms": 1051.865
+        },
+        {
+          "ok": true,
+          "ms": 1.751
+        },
+        {
+          "ok": true,
+          "ms": 1013.685
+        },
+        {
+          "ok": true,
+          "ms": 1022.426
+        },
+        {
+          "ok": false,
+          "ms": 2002.513,
+          "error": "timed out"
+        },
+        {
+          "ok": true,
+          "ms": 1.489
+        },
+        {
+          "ok": true,
+          "ms": 1052.576
+        },
+        {
+          "ok": true,
+          "ms": 1.498
+        },
+        {
+          "ok": true,
+          "ms": 1014.056
+        },
+        {
+          "ok": false,
+          "ms": 2002.467,
+          "error": "timed out"
+        },
+        {
+          "ok": true,
+          "ms": 1.732
+        },
+        {
+          "ok": false,
+          "ms": 2002.357,
+          "error": "timed out"
+        },
+        {
+          "ok": true,
+          "ms": 1.693
+        },
+        {
+          "ok": false,
+          "ms": 2002.48,
+          "error": "timed out"
+        },
+        {
+          "ok": true,
+          "ms": 1004.986
+        },
+        {
+          "ok": true,
+          "ms": 1052.952
+        },
+        {
+          "ok": true,
+          "ms": 1034.627
+        }
+      ],
+      "failed": 4,
+      "slow_over_500ms": 10
+    },
+    {
+      "test": "low_rate_icmp",
+      "target": "10.0.90.1",
+      "pps": 1,
+      "summary": "\n--- 10.0.90.1 ping statistics ---\n20 packets transmitted, 6 received, 70% packet loss, time 19466ms\nrtt min/avg/max/mdev = 0.083/0.121/0.163/0.024 ms"
+    },
+    {
+      "test": "low_rate_icmp",
+      "target": "8.8.8.8",
+      "pps": 1,
+      "summary": "\n--- 8.8.8.8 ping statistics ---\n20 packets transmitted, 5 received, 75% packet loss, time 19466ms\nrtt min/avg/max/mdev = 1.142/1.209/1.344/0.081 ms"
+    },
+    {
+      "test": "tcp_connect",
+      "target": "185.199.110.133",
+      "port": 443,
+      "timeout_seconds": 2,
+      "attempts": [
+        {
+          "ok": true,
+          "ms": 8.661
+        },
+        {
+          "ok": true,
+          "ms": 1041.19
+        },
+        {
+          "ok": true,
+          "ms": 8.42
+        },
+        {
+          "ok": true,
+          "ms": 1030.078
+        },
+        {
+          "ok": true,
+          "ms": 9.626
+        },
+        {
+          "ok": true,
+          "ms": 1010.803
+        },
+        {
+          "ok": true,
+          "ms": 8.734
+        },
+        {
+          "ok": false,
+          "ms": 2002.47,
+          "error": "timed out"
+        },
+        {
+          "ok": true,
+          "ms": 1016.918
+        },
+        {
+          "ok": true,
+          "ms": 9.549
+        },
+        {
+          "ok": false,
+          "ms": 2001.49,
+          "error": "timed out"
+        },
+        {
+          "ok": false,
+          "ms": 2002.526,
+          "error": "timed out"
+        },
+        {
+          "ok": false,
+          "ms": 2000.627,
+          "error": "timed out"
+        },
+        {
+          "ok": true,
+          "ms": 1029.598
+        },
+        {
+          "ok": true,
+          "ms": 1031.269
+        },
+        {
+          "ok": true,
+          "ms": 8.849
+        },
+        {
+          "ok": true,
+          "ms": 1044.002
+        },
+        {
+          "ok": true,
+          "ms": 8.591
+        },
+        {
+          "ok": false,
+          "ms": 2002.624,
+          "error": "timed out"
+        },
+        {
+          "ok": false,
+          "ms": 2002.501,
+          "error": "timed out"
+        }
+      ],
+      "failed": 6,
+      "slow_over_500ms": 7
+    }
+  ],
+  "upload_attempts": [
+    {
+      "test": "cloudflare_upload",
+      "index": -1,
+      "utc": "2026-12-02T06:51:16.358785+00:00",
+      "curl_exit": 28,
+      "error": "curl: (28) Operation timed out after 12000 milliseconds with 0 bytes received\n",
+      "http_code": 100,
+      "size_upload": 2883584,
+      "speed_upload": 240288,
+      "time_total": 12.000483,
+      "time_connect": 1.060739,
+      "time_appconnect": 1.153021,
+      "remote_ip": "162.159.140.220"
+    },
+    {
+      "test": "cloudflare_upload",
+      "index": 1,
+      "utc": "2026-12-02T06:51:21.644251+00:00",
+      "curl_exit": 28,
+      "error": "curl: (28) SSL connection timeout\n",
+      "http_code": 0,
+      "size_upload": 0,
+      "speed_upload": 0,
+      "time_total": 5.003279,
+      "time_connect": 0.022033,
+      "time_appconnect": 0.0,
+      "remote_ip": "162.159.140.220"
+    },
+    {
+      "test": "cloudflare_upload",
+      "index": 2,
+      "utc": "2026-12-02T06:51:28.647049+00:00",
+      "curl_exit": 28,
+      "error": "curl: (28) Operation timed out after 12001 milliseconds with 0 bytes received\n",
+      "http_code": 100,
+      "size_upload": 262144,
+      "speed_upload": 21841,
+      "time_total": 12.001995,
+      "time_connect": 0.022174,
+      "time_appconnect": 2.380696,
+      "remote_ip": "162.159.140.220"
+    },
+    {
+      "test": "cloudflare_upload",
+      "index": 0,
+      "utc": "2026-12-02T06:51:28.672220+00:00",
+      "curl_exit": 28,
+      "error": "curl: (28) Operation timed out after 12001 milliseconds with 0 bytes received\n",
+      "http_code": 100,
+      "size_upload": 2555904,
+      "speed_upload": 212961,
+      "time_total": 12.001691,
+      "time_connect": 0.005059,
+      "time_appconnect": 0.137634,
+      "remote_ip": "172.66.0.218"
+    },
+    {
+      "test": "cloudflare_upload",
+      "index": 3,
+      "utc": "2026-12-02T06:51:28.685704+00:00",
+      "curl_exit": 28,
+      "error": "curl: (28) Operation timed out after 12001 milliseconds with 0 bytes received\n",
+      "http_code": 100,
+      "size_upload": 196608,
+      "speed_upload": 16381,
+      "time_total": 12.001761,
+      "time_connect": 0.00522,
+      "time_appconnect": 0.127458,
+      "remote_ip": "162.159.140.220"
+    },
+    {
+      "test": "cloudflare_upload_parallel_total",
+      "completed": 0,
+      "confirmed_uploaded_bytes": 0,
+      "wall_seconds": 12.328025606984738,
+      "confirmed_Mbps": 0.0
+    }
+  ],
+  "notes": [
+    "Download speed is measured in bytes/s including handshakes and waiting.",
+    "Parallel throughput is actual received bytes / wall time, converted to Mbps.",
+    "Timeouts retain received bytes and do not count as completed downloads.",
+    "No upload request completed, so no reliable upload bandwidth value is claimed.",
+    "Cloudflare and Ubuntu may share a CDN; these samples do not establish a contractual port cap."
+  ]
+}

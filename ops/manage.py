@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'ops'))
-from remote import FILES, GO_BINARY, GO_PACKAGE
+from remote import GO_BINARY, GO_PACKAGE
 
 
 def load_configuration():
@@ -41,16 +41,6 @@ def scp(config, source, destination):
 def build_frontend():
     if (ROOT / 'frontend/package.json').is_file():
         subprocess.run(['npm', 'run', 'build'], cwd=ROOT / 'frontend', check=True)
-
-
-def package(destination):
-    build_frontend()
-    with tarfile.open(destination, 'w:gz') as archive:
-        for name in FILES:
-            path = ROOT / name
-            if not path.is_file() or path.is_symlink():
-                raise RuntimeError('Missing or unsafe application file: ' + name)
-            archive.add(path, arcname=name, recursive=False)
 
 
 def package_go(destination):
@@ -96,7 +86,6 @@ def main():
     parser.add_argument('--dry-run', action='store_true')
     sub = parser.add_subparsers(dest='command', required=True)
     sub.add_parser('status')
-    sub.add_parser('update')
     sub.add_parser('go-update')
     p = sub.add_parser('cleanup', help='Inspect obsolete source packages and reproducible caches')
     p.add_argument('--apply', action='store_true')
@@ -114,7 +103,7 @@ def main():
         config['host'] = args.host
     if args.dry_run:
         print(json.dumps({'command': args.command, 'target': config['host'],
-                          'release_files': list(GO_PACKAGE if args.command == 'go-update' else FILES), 'changes_dns': args.command == 'dns',
+                          'release_files': list(GO_PACKAGE), 'changes_dns': args.command == 'dns',
                           'stops_proxy': args.command == 'go-update' or bool(getattr(args, 'stop_services', False)),
                           'preserves_database_on_update': True}, ensure_ascii=False, indent=2))
         return
@@ -149,10 +138,10 @@ def main():
     command = ['python3', directory + '/remote.py', args.command, '--public-ip', config['host']]
     if getattr(args, 'apply', False):
         command.append('--apply')
-    if args.command in ('update', 'go-update'):
+    if args.command == 'go-update':
         with tempfile.TemporaryDirectory() as temporary:
             archive = Path(temporary) / 'release.tar.gz'
-            (package_go if args.command == 'go-update' else package)(archive)
+            package_go(archive)
             remote_archive = directory + '/release-' + datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ') + '.tar.gz'
             subprocess.run(scp(config, str(archive), config['ssh_user'] + '@' + config['host'] + ':' + remote_archive), check=True)
         command += ['--archive', remote_archive]
@@ -162,7 +151,7 @@ def main():
     metadata = json.loads(result.stdout)
     if args.command == 'backup':
         metadata['local_backup'] = pull_backup(config, metadata)
-    elif args.command in ('update', 'go-update'):
+    elif args.command == 'go-update':
         metadata['local_backup'] = pull_backup(config, metadata['backup'])
     print(json.dumps(metadata, ensure_ascii=False, indent=2))
 

@@ -37,8 +37,8 @@
 - Caddy 终止 TLS，把 WebSocket 转到 `127.0.0.1:10001`，把管理网站和订阅转到 `127.0.0.1:19991`。
 - Go 面板（`gopanel/`）提供管理、订阅、采集和每日备份，前端源码位于 `frontend/`，使用 React + TypeScript + Vite + Ant Design，构建后仍由 Go 提供静态资源。SQLite 写入经有界内存队列串行提交，连接明细在数据库分页，查询只选需要的列。
 - Xray 的 Handler/Stats/Logger API 为 `127.0.0.1:10085`，Caddy admin 为 `127.0.0.1:2019`；均不可暴露到公网。
-- Go 面板进程在 `127.0.0.1:10002` 提供认证 SOCKS5 TCP/UDP 中继，按 Xray 用户路由执行共享带宽和总/日额度。旧 `treeroot-limits.service` 仅用于 Python 版本回退。
-- 限制配置存入新增 `user_limits`；`limit_usage` / `limit_daily` 是额度账本。首次切流前 `limits.activate` 从已有流量建立基线；切流后以中继实际授予的字节计额，不能再把已被 Xray 预读的缓冲字节重复加入。有限额度先持久化再转发，服务异常不回退直连；回退须同时恢复 Xray 路由，保留新增表和最新数据库。
+- Go 面板进程在 `127.0.0.1:10002` 提供认证 SOCKS5 TCP/UDP 中继，按 Xray 用户路由执行共享带宽和总/日额度。仅使用当前 Go 运行时，不保留 Python 后端或独立旧限流服务。
+- 限制配置存入新增 `user_limits`；`limit_usage` / `limit_daily` 是额度账本。以当前 Go 中继实际授予的字节计额，不能再把已被 Xray 预读的缓冲字节重复加入。有限额度先持久化再转发，服务异常不回退直连；回退须同时恢复 Xray 路由，保留新增表和最新数据库。
 - 服务器 TCP 默认拥塞控制为独立外部模块 `bbrx`（不是内核自带 `bbr`），固定源码与参数见 `deploy/bbrx.json`，由 `ops/bbrx.py` 构建、试运行和回退。`treeroot-bbrx.service` 只在模块匹配当前内核且校验通过时启用；内核升级后须重编译，失败保留正常默认算法。只影响新连接，不重启代理、不强制断开用户；操作步骤见 `docs/DEPLOYMENT.md`。
 - 后台不是多管理员系统。每个“用户”是一个独立代理身份，统计按该身份汇总。
 - 用户管理和代理大盘用户卡片显示 `last_used`，取该用户 `domains.last_seen` 最大值；无连接记录返回 `null`、显示“从未使用”。无需改表，历史时间不随七天连接明细清理而丢失。
@@ -48,7 +48,7 @@
 
 | 内容 | 路径 |
 | --- | --- |
-| 程序和虚拟环境 | `/opt/treeroot`、`/opt/treeroot/venv` |
+| 程序 | `/opt/treeroot` |
 | 面板配置 | `/etc/treeroot/config.json` |
 | 数据库 | `/var/lib/treeroot/panel.sqlite3` |
 | Xray 配置 | `/usr/local/etc/xray/config.json` |
@@ -70,10 +70,10 @@ cd /Users/xugenyin/file/treeroot-proxy
 python3 ops/manage.py status
 npm --prefix frontend ci
 npm --prefix frontend run build
-npm --prefix frontend test
+NODE_OPTIONS=--no-experimental-webstorage npm --prefix frontend test
 mkdir -p work
 (cd gopanel && go test ./... && go build -trimpath -o ../work/treeroot-gopanel .)
-TREEROOT_GO_PANEL_BIN="$PWD/work/treeroot-gopanel" .venv/bin/python -m unittest discover -s tests -v
+NODE_OPTIONS=--no-experimental-webstorage TREEROOT_GO_PANEL_BIN="$PWD/work/treeroot-gopanel" python3 -m unittest discover -s tests -v
 python3 ops/manage.py --dry-run go-update
 python3 ops/manage.py go-update
 python3 ops/manage.py status
@@ -81,12 +81,12 @@ python3 ops/manage.py status
 
 `go-update` 先自动构建 React 前端，在生产库副本验证候选程序，再创建完整备份并替换 Go 程序和 Web 资源。重启面板时，活动代理连接会重连。发布后检查服务、SQLite 和资源 MIME，并下载备份至 `private/backups/`。失败时恢复旧程序和单元，保留最新数据库。
 
-- 前端修改 `frontend/src/` 后运行 `npm --prefix frontend run build`，根目录 `index.html`、`app.js`、`style.css` 是生成产物，不手工修改。依赖用 `npm ci` 按锁文件安装，生产服务器无需 Node.js。旧 `egress.js` / `egress.css` 保留兼容历史发布包，但新入口不加载。源码 Release 必须包含前端源码与锁文件，排除依赖和构建临时目录。
+- 前端修改 `frontend/src/` 后运行 `npm --prefix frontend run build`，根目录 `index.html`、`app.js`、`style.css` 是生成产物，不手工修改。依赖用 `npm ci` 按锁文件安装，生产服务器无需 Node.js。删除旧出口资源，发布包仅包含当前程序所需文件。源码 Release 必须包含前端源码与锁文件，排除依赖和构建临时目录。
 - 发布白名单以 `ops/remote.py` 的 `GO_PACKAGE` 为准。三份电脑端连接器文件与生产逐字节核对，保留已安装连接器的配对、凭据和协议。
 - 本地 `ops/`、`docs/`、`AGENTS.md` 和 `private/` 不进入 Web 程序发布包。运维脚本经 SSH 单独上传到 root 私有目录。
 - 更新必须保留用户 ID、UUID、token、启用状态、管理员密码、累计流量和域名历史。
 - 不要重新运行旧的初始部署脚本，不要调用初始化逻辑替代迁移，不要清空 DB 后重新生成用户。
-- 改表必须单独设计兼容迁移、备份和回退，验证后再部署；不要把源代码回退当作数据库回退。
+- 改表必须单独设计数据迁移、备份和回退，验证后再部署；不要把源代码回退当作数据库回退。
 - 改 Xray/Caddy/systemd 配置需先备份，使用官方配置校验命令，再 reload/restart，并再次做真实代理测试。
 
 ## 必须保留的行为
@@ -94,7 +94,7 @@ python3 ops/manage.py status
 - 菜单依次为“运行概览”“代理流量大盘”“VPS 管理”“vps用户”“代理流量记录”“家庭网络”“NAS 管控”“管理设置”“出口流量大盘”“出口明细”“电脑出口”。运行概览按顺序显示服务器资源、项目服务状态、主机/系统/运行时信息；服务状态使用紧凑卡片，包含 TreeRoot 与 SocialCrawlerHub 服务，不显示网卡累计收发；不混放两个流量大盘。
 - 出口大盘六张主卡片为累计流量、最近 24 小时流量、启用电脑数、24 小时连接数、实时上传、实时下载，另有电脑筛选、趋势、目标排名与用量明细。选择 7 天只改变趋势和用量范围，24 小时卡片始终使用最近 24 小时。
 - 出口累计数存入新增 `egress_totals`，按设备与事件 ID 检查点在同一事务增量记账，清理七天明细前先同步。首次上线只回填数据库里仍保留的连接记录，无法补回已删除的历史；之后累计数长期保留，设备删除也保留历史。
-- 新连接器每 5 秒上报进程累计字节与单调时钟，`/api/egress/rates` 使用差分计算正在传输连接的速率。15 秒未更新、重启、计数回退均重新建立基线；仅统计启用且在线的电脑。旧连接器兼容，但需要重新下载安装才能显示真实实时速率；部分电脑未上报时必须说明覆盖数量。
+- 新连接器每 5 秒上报进程累计字节与单调时钟，`/api/egress/rates` 使用差分计算正在传输连接的速率。15 秒未更新、重启、计数回退均重新建立基线；仅统计启用且在线的电脑。连接器必须上报当前发布版本和有效实时样本；部分电脑未上报时必须说明覆盖数量。
 - 出口累计/24 小时流量在连接结束并上报后入账，离线重试去重。实时速率和已完成连接的字节汇总存在自然时间差，不能把完成记录的平均值冒充实时速率。
 - `/api/server` 必须登录，读取真实系统信息并缓存；不可暴露配置、订阅凭据或私钥。
 
@@ -102,12 +102,12 @@ python3 ops/manage.py status
 - 订阅节点地址使用域名 `proxy.treeroot.top`；Clash 与 Shadowrocket 各有订阅格式。
 - 重置订阅同时轮换链接 token 和代理 UUID，保留历史统计。
 - 默认用户“我的设备”和交付时另一真实用户“舅舅”必须保留；不得拿真实用户做破坏性测试。
-- 用户删除为逻辑归档：`user_archives(user_id,deleted_at)`，`DELETE /api/users/{id}` 停用并归档。按用户最新要求，所有用户列表、大盘卡片和用户筛选不显示已删除账号，前端不提供已删除/恢复入口。维护接口 `GET /api/users?deleted=true`、`POST /api/users/{id}/restore` 保留兼容，恢复后保持停用。原用户行、UUID、token、限额及全部历史不删除，已归档账号不可修改、重置或访问订阅。回退旧版时保留新表和最新 DB。
-- 家庭网关使用 `home_proxy_users` 一对一绑定真实 VPS 用户。新网关在同事务创建专属身份，既有网关通过认证的 `POST /api/home/{id}/proxy-user` 幂等补绑定；保留旧账号历史，从切换后按 Xray 实际计数进入代理大盘，不补造历史、不把家庭 WAN 计数重复加到账本。专属身份不能删除、停用、重置或借作别的网关节点。
+- 用户删除为逻辑归档：`user_archives(user_id,deleted_at)`，`DELETE /api/users/{id}` 停用并归档。按用户最新要求，所有用户列表、大盘卡片和用户筛选不显示已删除账号，前端不提供已删除/恢复入口。不保留已删除用户查询或恢复接口。原用户行、UUID、token、限额及全部历史不删除，已归档账号不可修改、重置或访问订阅。回退旧版时保留新表和最新 DB。
+- 家庭网关使用 `home_proxy_users` 一对一绑定真实 VPS 用户。新网关在同事务创建专属身份，所有网关必须已绑定专属身份，不提供历史补绑定入口；保留旧账号历史，从切换后按 Xray 实际计数进入代理大盘，不补造历史、不把家庭 WAN 计数重复加到账本。专属身份不能删除、停用、重置或借作别的网关节点。
 - 家庭大盘的直连/VPS 流量来自独立 nft WAN IP 字节计数（含协议开销和重传），以 generation/累计检查点去重入库，分钟明细保留31天、累计长期保留。按上报时间展示离线补报；不是 Xray 代理有效载荷口径。管理 HTTPS 和出口健康探测不计家庭 WAN；共享 DNS 按其实际出口可能入账。详见 `docs/HOME-GATEWAY.md`。
 - 用户卡片桌面三列，1800px 起四列，1200px 以下两列、768px 以下一列，默认每页 12 位。操作控件使用 Ant Design，并在真实浏览器验证下拉、弹窗、表格、焦点和手机布局。
 - 普通 `/api/me` 未登录时返回 200 和 `authenticated:false`，需要登录的接口仍返回 401。
-- 旧链接兼容使用明确的 `/{token}/clash.yaml` 与 `/{token}/shadowrocket` 路由。**不要恢复 `/{token}/{kind}` 这种宽匹配，会截获 `/assets/app.js` 与 CSS。**
+- 订阅仅使用 `/sub/{token}/clash.yaml` 与 `/sub/{token}/shadowrocket`，删除根路径旧订阅。禁止任何截获静态资源的根路径宽匹配。
 - 验证 JS/CSS 返回 200 且 MIME 正确，不能只检查首页状态码。
 - 统计采集读取 Xray 增量计数和访问日志；重启/迁移必须处理计数基线和日志游标，避免重复计数。
 - 域名访问数量代表连接次数，不等于页面浏览量。当前不统计每个域名的字节数，不解密 HTTPS 正文。
@@ -116,9 +116,9 @@ python3 ops/manage.py status
 
 - 用户所说的 Release 是代码库 `releases/` 内打包好的源码备份，不是 GitHub Releases，也不是含生产数据的完整运维备份。本地仓库和服务器 `/root/treeroot-ops/releases` 各只保留最新两个版本。
 - 完成功能、测试和文档后先提交源码，再运行 `python3 ops/releases.py pack vYYYY.MM.DD.N --ref 源码提交`，随后提交生成的两个压缩包、校验文件及 `manifest.json`。包内记录来源提交及逐文件哈希，排除 `private/`、Git、虚拟环境与 `releases/` 自身。
-- `python3 ops/releases.py list` 查看版本；`python3 ops/releases.py sync` 同步两个已验证源码包到服务器私有目录。打包会先验证保留的两版，再删除更老的源码包。源码备份包含文档和运维脚本，不能直接当成 `manage.py update` 的运行文件白名单包。
-- 同步后运行 `python3 ops/manage.py cleanup` 检查，再运行 `python3 ops/manage.py cleanup --apply` 清理。必须先验证服务器上的两份源码包；只删除本项目旧的发布/布局临时包以及 apt/pip 可重建缓存。保留其他项目、当前程序/虚拟环境、配置、证书、数据库、原始访问日志、每日 DB 备份及 `/var/backups/treeroot` 完整运维备份。
-- 本次累计表是兼容新增：部署前备份，并在生产 DB 副本上验证重复初始化、累计数与身份不变。代码回退时保留 `egress_totals` 和最新 DB，重新升级会补记检查点之后尚在保留期内的记录；若旧版长期运行至记录过期，无法恢复其间已删除的明细。
+- `python3 ops/releases.py list` 查看版本；`python3 ops/releases.py sync` 同步两个已验证源码包到服务器私有目录。打包会先验证保留的两版，再删除更老的源码包。源码备份包含文档和运维脚本，不能直接当成 `manage.py go-update` 的运行文件白名单包。
+- 同步后运行 `python3 ops/manage.py cleanup` 检查，再运行 `python3 ops/manage.py cleanup --apply` 清理。必须先验证服务器上的两份源码包；只删除本项目旧的发布/布局临时包以及 apt/pip 可重建缓存。保留其他项目、当前程序、配置、证书、数据库、原始访问日志、每日 DB 备份及 `/var/backups/treeroot` 完整运维备份。
+- 当前程序只校验当前数据库结构，不执行历史自动升级或数据初始化。发布前使用生产 DB 副本验证重复启动、累计数与身份不变；任何故障回退都保留最新 DB 和全部历史。
 
 ## 凭据和 SSH
 

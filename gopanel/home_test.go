@@ -19,11 +19,15 @@ func homeFixture(t *testing.T) (*panel, func(string, string, any, bool) (int, ma
 	if e != nil {
 		t.Fatal(e)
 	}
-	_, e = db.Exec(`CREATE TABLE users(id INTEGER PRIMARY KEY,name TEXT,client_uuid TEXT,email TEXT,token TEXT,created INTEGER,upload INTEGER DEFAULT 0,download INTEGER DEFAULT 0,enabled INTEGER DEFAULT 1);CREATE TABLE audit(id INTEGER PRIMARY KEY,ts INTEGER,action TEXT,user_id INTEGER);CREATE TABLE user_archives(user_id INTEGER PRIMARY KEY,deleted_at INTEGER);CREATE TABLE sessions(token_hash TEXT PRIMARY KEY,csrf TEXT,expires INTEGER);` + homeSchema)
+	schema, e := os.ReadFile("../tests/fixtures/current-schema.sql")
 	if e != nil {
 		t.Fatal(e)
 	}
-	_, e = db.Exec("INSERT INTO users(id,name,client_uuid,enabled) VALUES(1,'test','private-test-node',1);INSERT INTO sessions VALUES(?,?,?)", digest("session"), "csrf", unixNow()+600)
+	_, e = db.Exec(string(schema))
+	if e != nil {
+		t.Fatal(e)
+	}
+	_, e = db.Exec("INSERT INTO users(id,name,client_uuid,email,token,created,enabled) VALUES(1,'test','private-test-node','test@example.test','fixture-token',1,1);INSERT INTO sessions VALUES(?,?,?)", digest("session"), "csrf", unixNow()+600)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -42,6 +46,10 @@ func homeFixture(t *testing.T) (*panel, func(string, string, any, bool) (int, ma
 	go app.runWriter(db, done)
 	t.Cleanup(func() { close(app.queue); <-done; db.Close() })
 	return app, func(method, path string, body any, auth bool) (int, map[string]any) {
+		if sample, ok := body.(hg.Sync); ok && sample.Traffic == nil {
+			sample.Traffic = &hg.TrafficSample{Generation: "fixture-generation-0001", Started: unixNow(), At: unixNow() * 1000, Monotonic: 1, Routes: []hg.RouteTraffic{{Route: "direct"}, {Route: "proxy"}}}
+			body = sample
+		}
 		raw, _ := json.Marshal(body)
 		r := httptest.NewRequest(method, path, bytes.NewReader(raw))
 		if auth {

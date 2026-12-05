@@ -25,10 +25,9 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-var assets = []string{"index.html", "app.js", "style.css", "egress.js", "egress.css", "echarts.min.js", "subscription-template.json"}
+var assets = []string{"index.html", "app.js", "style.css", "echarts.min.js", "subscription-template.json"}
 var connectors = []string{"connector.py", "connector_version.py", "egress_proxy.py"}
-var legacy = []string{"app.py", "backup.py", "requirements.txt", "requirements.lock", "egress.py", "limits.py"}
-var units = []string{"xray.service", "caddy.service", "treeroot-panel.service", "treeroot-backup.service", "treeroot-backup.timer", "treeroot-limits.service"}
+var units = []string{"xray.service", "caddy.service", "treeroot-panel.service", "treeroot-backup.service", "treeroot-backup.timer"}
 
 const appDir = "/opt/treeroot"
 const dataDir = "/var/lib/treeroot"

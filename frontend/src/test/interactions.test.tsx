@@ -94,9 +94,7 @@ beforeEach(() => {
           users.push(user);
           return respond(user);
         }
-        return respond(
-          url.searchParams.get("deleted") === "true" ? archivedUsers : users,
-        );
+        return respond(users);
       }
       if (/\/users\/\d+\/limits$/.test(path))
         return respond({
@@ -109,15 +107,6 @@ beforeEach(() => {
           ready: true,
         });
       if (/\/users\/\d+\/reset$/.test(path)) return respond(users[0]);
-      if (/\/users\/\d+\/restore$/.test(path)) {
-        const id = Number(path.split("/")[3]);
-        const user = archivedUsers.find((item) => item.id === id)!;
-        archivedUsers = archivedUsers.filter((item) => item.id !== id);
-        const restored = { ...user, deleted: false, enabled: 0 };
-        users.push(restored);
-        users.sort((a, b) => a.id - b.id);
-        return respond(restored);
-      }
       if (/\/users\/\d+$/.test(path)) {
         if (options.method === "DELETE") {
           const id = Number(path.split("/")[3]);
@@ -125,8 +114,6 @@ beforeEach(() => {
           archivedUsers.push({
             ...user,
             enabled: 0,
-            deleted: true,
-            deleted_at: now,
           });
           users = users.filter((item) => item.id !== id);
           return respond({ ok: true });
@@ -474,7 +461,6 @@ describe("React page interactions", () => {
     expect(archivedUsers[0]).toMatchObject({
       ...original,
       enabled: 0,
-      deleted: true,
     });
     expect(within(section).queryByRole("button", { name: "已删除用户" })).toBeNull();
     await clickNav("代理流量大盘");

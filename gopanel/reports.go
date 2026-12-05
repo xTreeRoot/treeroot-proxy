@@ -158,10 +158,13 @@ func (app *panel) egressRates(ctx context.Context, tx *sql.Tx, r *http.Request) 
 
 func (app *panel) egressOverview(ctx context.Context, tx *sql.Tx, r *http.Request) (any, error) {
 	id := r.URL.Query().Get("device_id")
-	period := strings.TrimSpace(r.URL.Query().Get("hours"))
+	period := "24"
+	if r.URL.Query().Has("hours") {
+		period = r.URL.Query().Get("hours")
+	}
 	hours := int64(24)
 	switch period {
-	case "", "24":
+	case "24":
 	case "168":
 		hours = 168
 	default:

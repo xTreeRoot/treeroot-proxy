@@ -91,6 +91,19 @@ func TestHomeTrafficCumulativeCheckpointsRatesAndReplays(t *testing.T) {
 	}
 }
 
+func TestCurrentHomeProtocolRequiresTrafficSample(t *testing.T) {
+	app, request := homeFixture(t)
+	_, created := request("POST", "/api/home", map[string]string{"name": "current-protocol"}, true)
+	id := created["id"].(string)
+	if _, err := app.database.Exec("UPDATE home_gateways SET agent_hash=? WHERE id=?", digest("abcdefghijklmnopqrstuvwxyz0123456789"), id); err != nil {
+		t.Fatal(err)
+	}
+	body := map[string]any{"boot": "current-boot-0123456789", "sequence": 1}
+	if status, _ := request("POST", "/api/home/"+id+"/sync", body, false); status != 422 {
+		t.Fatal("missing traffic sample accepted", status)
+	}
+}
+
 func TestChinaTemplateAndRouteFiltering(t *testing.T) {
 	app, req := homeFixture(t)
 	_, d := req("POST", "/api/home", map[string]string{"name": "china"}, true)

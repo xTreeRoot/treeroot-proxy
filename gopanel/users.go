@@ -90,7 +90,6 @@ func (app *panel) routesUsers() {
 	app.route("PATCH /api/users/{id}", true, app.changeUser)
 	app.route("POST /api/users/{id}/reset", true, app.changeUser)
 	app.route("DELETE /api/users/{id}", true, app.changeUser)
-	app.route("POST /api/users/{id}/restore", true, app.changeUser)
 	app.route("GET /api/users/{id}/limits", true, app.report(func(ctx context.Context, tx *sql.Tx, r *http.Request) (any, error) {
 		id, err := idParam(r)
 		if err != nil {
@@ -186,22 +185,16 @@ func (app *panel) updateLimits(_ http.ResponseWriter, r *http.Request) (any, err
 }
 
 func (app *panel) users(ctx context.Context, tx *sql.Tx, r *http.Request) (any, error) {
-	deleted := false
-	if value := r.URL.Query().Get("deleted"); value != "" {
-		var err error
-		deleted, err = strconv.ParseBool(value)
-		if err != nil {
-			return nil, failure(422, "查询参数无效")
-		}
+	if len(r.URL.Query()) != 0 {
+		return nil, failure(422, "查询参数无效")
 	}
-	rows, err := query(ctx, tx, `SELECT u.id,u.name,u.enabled,u.created,u.upload,u.download,u.token,(SELECT gateway_id FROM home_proxy_users WHERE user_id=u.id) home_gateway_id,a.deleted_at,COALESCE(s.domains,0) domains,COALESCE(s.connections,0) connections,s.last_used,`+limitsSelect+`
-		FROM users u LEFT JOIN user_archives a ON a.user_id=u.id`+limitsJoin+` LEFT JOIN (SELECT user_id,COUNT(*) domains,SUM(connections) connections,MAX(last_seen) last_used FROM domains GROUP BY user_id) s ON s.user_id=u.id WHERE (a.user_id IS NOT NULL)=? ORDER BY u.id`, shanghaiDay(), deleted)
+	rows, err := query(ctx, tx, `SELECT u.id,u.name,u.enabled,u.created,u.upload,u.download,u.token,(SELECT gateway_id FROM home_proxy_users WHERE user_id=u.id) home_gateway_id,COALESCE(s.domains,0) domains,COALESCE(s.connections,0) connections,s.last_used,`+limitsSelect+`
+		FROM users u LEFT JOIN user_archives a ON a.user_id=u.id`+limitsJoin+` LEFT JOIN (SELECT user_id,COUNT(*) domains,SUM(connections) connections,MAX(last_seen) last_used FROM domains GROUP BY user_id) s ON s.user_id=u.id WHERE a.user_id IS NULL ORDER BY u.id`, shanghaiDay())
 	if err != nil {
 		return nil, err
 	}
 	for i, item := range rows {
 		user := app.publicUser(item)
-		user["deleted"], user["deleted_at"] = deleted, item["deleted_at"]
 		user["home_gateway_id"] = item["home_gateway_id"]
 		user["domains"], user["connections"], user["last_used"], user["limits"] = item["domains"], item["connections"], item["last_used"], publicLimits(item)
 		rows[i] = user
@@ -214,8 +207,7 @@ func (app *panel) changeUser(_ http.ResponseWriter, r *http.Request) (any, error
 	var err error
 	create := r.PathValue("id") == ""
 	remove := r.Method == "DELETE"
-	restore := strings.HasSuffix(r.URL.Path, "/restore")
-	reset := !create && r.Method == "POST" && !restore
+	reset := !create && r.Method == "POST"
 	if !create {
 		id, err = idParam(r)
 		if err != nil {
@@ -226,7 +218,7 @@ func (app *panel) changeUser(_ http.ResponseWriter, r *http.Request) (any, error
 		Name    *string
 		Enabled *bool
 	}
-	if !reset && !remove && !restore {
+	if !reset && !remove {
 		if err := decode(r, &body); err != nil {
 			return nil, err
 		}
@@ -270,21 +262,12 @@ func (app *panel) changeUser(_ http.ResponseWriter, r *http.Request) (any, error
 			if err != nil {
 				return err
 			}
-			if before.number("archived") == 1 && !restore {
+			if before.number("archived") == 1 {
 				return failure(404, "用户已删除")
-			}
-			if restore && before.number("archived") == 0 {
-				return failure(404, "已删除用户不存在")
 			}
 			if remove {
 				action = "delete_user"
 				if _, err = tx.Exec("INSERT INTO user_archives(user_id,deleted_at) VALUES(?,?)", id, unixNow()); err != nil {
-					return err
-				}
-				_, err = tx.Exec("UPDATE users SET enabled=0 WHERE id=?", id)
-			} else if restore {
-				action = "restore_user"
-				if _, err = tx.Exec("DELETE FROM user_archives WHERE user_id=?", id); err != nil {
 					return err
 				}
 				_, err = tx.Exec("UPDATE users SET enabled=0 WHERE id=?", id)

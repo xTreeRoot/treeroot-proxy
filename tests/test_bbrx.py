@@ -22,7 +22,7 @@ class BBRxTests(unittest.TestCase):
             with closing(sqlite3.connect(dbfile)) as db:
                 db.execute('CREATE TABLE users(id INTEGER PRIMARY KEY)')
             files = {'data/panel.sqlite3': dbfile.read_bytes(), 'config/panel.json': b'{}',
-                     'config/xray.json': b'{}'}
+                     'config/xray.json': b'{}', **{'app/' + name: b'fixture-runtime' for name in bbrx.GO_PACKAGE}}
             import hashlib
             manifest = {'format': 1, 'sha256': {k: hashlib.sha256(v).hexdigest() for k, v in files.items()}}
             archive = root / 'backup.tar.gz'

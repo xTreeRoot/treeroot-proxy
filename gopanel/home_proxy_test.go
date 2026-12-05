@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
-	"encoding/json"
+	"database/sql"
+	"errors"
+	"fmt"
 	"os"
 	"testing"
 	hg "treeroot/gopanel/homegateway"
@@ -26,9 +28,9 @@ func TestEachGatewayOwnsDistinctProxyIdentityAndFailedCreateRollsBack(t *testing
 		if e != nil || c.Default != "proxy" || len(c.Nodes) != 1 || c.DefaultNode != c.Nodes[0].ID {
 			t.Fatal(c, e)
 		}
-		code, v = req("POST", "/api/home/"+id+"/proxy-user", nil, true)
-		if code != 200 || int64(v["user_id"].(float64)) != firstID {
-			t.Fatal("non-idempotent binding", code, v)
+		code, _ = req("POST", "/api/home/"+id+"/proxy-user", nil, true)
+		if code != 404 {
+			t.Fatal("removed binding endpoint still exists", code)
 		}
 		c.Nodes = []hg.Node{{ID: "user-1"}}
 		c.DefaultNode = "user-1"
@@ -61,37 +63,38 @@ func TestEachGatewayOwnsDistinctProxyIdentityAndFailedCreateRollsBack(t *testing
 		t.Fatal("Xray not restored")
 	}
 }
-func TestLegacyGatewayBindingPreservesHistoryAndRetargetsProxyRules(t *testing.T) {
+func TestMissingGatewayBindingFailsWithoutOfferingAnotherIdentity(t *testing.T) {
 	app, req := homeFixture(t)
-	c := hg.Config{Revision: 1, Default: "proxy", DefaultNode: "user-1", Nodes: []hg.Node{{ID: "user-1"}}, Rules: []hg.Rule{{ID: "proxy", Scope: "all", TargetType: "domain", Target: "google.com", Action: "proxy", Node: "user-1", Enabled: true}, {ID: "direct", Scope: "all", TargetType: "suffix", Target: "cn", Action: "direct", Enabled: true}}}
-	raw, _ := json.Marshal(c)
-	if _, e := app.database.Exec("INSERT INTO home_gateways(id,name,created) VALUES('legacy','existing',?)", unixNow()); e != nil {
-		t.Fatal(e)
+	if _, err := app.database.Exec("INSERT INTO home_gateways(id,name,created) VALUES('unbound','invalid-current-state',?)", unixNow()); err != nil {
+		t.Fatal(err)
 	}
-	if _, e := app.database.Exec("INSERT INTO home_configs VALUES('legacy',1,?,?)", string(raw), unixNow()); e != nil {
-		t.Fatal(e)
+	nodes, err := gatewayNodes(context.Background(), app.database, "unbound")
+	if !errors.Is(err, sql.ErrNoRows) || len(nodes) != 0 {
+		t.Fatal("unbound gateway offered another account", nodes, err)
 	}
-	if _, e := app.database.Exec("UPDATE users SET upload=123,download=456 WHERE id=1"); e != nil {
-		t.Fatal(e)
+	if status, _ := req("POST", "/api/home/unbound/proxy-user", nil, true); status != 404 {
+		t.Fatal(status)
 	}
-	code, v := req("POST", "/api/home/legacy/proxy-user", nil, true)
-	if code != 200 {
-		t.Fatal(code, v)
+}
+
+func TestGatewayAccountCannotBeDeletedDisabledOrReset(t *testing.T) {
+	app, req := homeFixture(t)
+	status, created := req("POST", "/api/home", map[string]string{"name": "protected"}, true)
+	if status != 200 {
+		t.Fatal(status, created)
 	}
-	current, e := homeConfig(context.Background(), app.database, "legacy", 2)
-	if e != nil || current.DefaultNode != "user-2" || current.Rules[0].Node != "user-2" || current.Rules[1].Target != "cn" {
-		t.Fatal(current, e)
+	user, err := gatewayProxyUser(context.Background(), app.database, created["id"].(string))
+	if err != nil {
+		t.Fatal(err)
 	}
-	var total int
-	app.database.QueryRow("SELECT upload+download FROM users WHERE id=1").Scan(&total)
-	if total != 579 {
-		t.Fatal("old history moved or duplicated")
-	}
-	app.route("DELETE /api/users/{id}", true, app.changeUser)
-	app.route("POST /api/users/{id}/reset", true, app.changeUser)
-	for _, item := range []struct{ method, path string }{{"DELETE", "/api/users/2"}, {"POST", "/api/users/2/reset"}} {
-		if code, _ = req(item.method, item.path, nil, true); code != 409 {
-			t.Fatal("gateway account was destructively changed", code)
+	app.routesUsers()
+	path := "/api/users/" + fmt.Sprint(user.number("id"))
+	for _, action := range []struct {
+		method, path string
+		body         any
+	}{{"DELETE", path, nil}, {"PATCH", path, map[string]bool{"enabled": false}}, {"POST", path + "/reset", nil}} {
+		if status, _ := req(action.method, action.path, action.body, true); status != 409 {
+			t.Fatal(status, action.path)
 		}
 	}
 }
