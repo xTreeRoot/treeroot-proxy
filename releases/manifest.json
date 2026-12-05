@@ -1,16 +1,16 @@
 [
   {
+    "version": "v2026.12.05.2",
+    "commit": "0548f8fb8f299536be6b96df3c2ecb4d1255abd4",
+    "archive": "treeroot-v2026.12.05.2.tar.gz",
+    "sha256": "e6e55f331a134dafbc2b31a8675a8c445720a44a5e70a4cb7d89a03a8f3f6790",
+    "created_at": "2026-12-05T06:09:56.816047+00:00"
+  },
+  {
     "version": "v2026.12.05.1",
     "commit": "a3813f9b95e042c64961bf01a64e5f96eef647de",
     "archive": "treeroot-v2026.12.05.1.tar.gz",
     "sha256": "c7f4a734c03a56f2430843272ec7a46b0ff521301a53a2de2b4aea280b2b8058",
     "created_at": "2026-12-05T06:05:46.996046+00:00"
-  },
-  {
-    "version": "v2026.12.02.2",
-    "commit": "979e9603a0aecaeca6cd660ce7bc663b61840d39",
-    "archive": "treeroot-v2026.12.02.2.tar.gz",
-    "sha256": "4f44dc3e67285f21665b7383f19f0dd91c220852c470c4c9216bf6ec2cf739ee",
-    "created_at": "2026-12-02T08:10:24.662831+00:00"
   }
 ]
