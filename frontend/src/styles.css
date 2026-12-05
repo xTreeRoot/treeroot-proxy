@@ -2111,3 +2111,5 @@ meter::-moz-meter-bar {
 }
 
 .vps-editor { display: grid; gap: 16px; padding: 20px; min-width: 0; }
+/* NAS public access controls */
+.nas-controls{display:flex;flex-direction:column;gap:22px;padding:24px}.nas-control-row{display:flex;align-items:center;gap:16px;padding-bottom:17px;border-bottom:1px solid var(--border)}.nas-control-row>span:first-child{min-width:92px}.nas-control-row>.ant-switch{margin-left:auto}.nas-controls code{font-size:12px;overflow-wrap:anywhere}.nas-controls .server-details{padding:0}@media(max-width:767px){.nas-controls{padding:18px;gap:18px}.nas-controls .server-detail dd{overflow-wrap:anywhere}.nas-controls .ant-space{gap:8px!important}.nas-controls .ant-btn{min-height:40px}}

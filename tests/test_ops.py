@@ -19,6 +19,35 @@ import releases
 
 
 class OperationsTests(unittest.TestCase):
+    def test_go_update_stops_only_existing_legacy_limiter(self):
+        for load_state in ('not-found', 'loaded'):
+            with self.subTest(load_state=load_state), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                app, units, archives = root / 'app', root / 'units', root / 'archives'
+                app.mkdir(); units.mkdir()
+                (app / 'treeroot-go').write_bytes(b'original-go')
+                for name in ('treeroot-panel.service', 'treeroot-backup.service'):
+                    (units / name).write_text('[Service]\nExecStart=/old/program\n')
+                def extract(archive, staging, allow):
+                    (staging / 'treeroot-go').write_bytes(b'candidate-go')
+                def systemctl(args, **kwargs):
+                    if args[1] == 'is-enabled':
+                        return Mock(returncode=1)
+                    self.assertEqual(args, ['systemctl', 'show', '-p', 'LoadState', '--value', 'treeroot-limits.service'])
+                    return Mock(returncode=0, stdout=load_state + '\n')
+                with patch.multiple(remote, APP=app, UNITS_DIR=units, ARCHIVES=archives,
+                                    GO_PACKAGE=('treeroot-go',), GO_ASSETS=(), CONNECTOR=()), \
+                     patch.object(remote, 'safe_extract', side_effect=extract), \
+                     patch.object(remote, 'check_candidate'), patch.object(remote, 'backup', return_value={'archive': 'fixture.tar.gz'}), \
+                     patch.object(remote, 'go_active', return_value=True), patch.object(remote, 'health'), \
+                     patch.object(remote, 'status', return_value={'sqlite': 'ok'}), \
+                     patch.object(remote.subprocess, 'run', side_effect=systemctl), patch.object(remote, 'run') as run:
+                    self.assertEqual(remote.go_update('fixture', '192.0.2.1')['sqlite'], 'ok')
+                    expected = ('systemctl', 'stop', 'treeroot-panel.service')
+                    if load_state == 'loaded': expected += ('treeroot-limits.service',)
+                    run.assert_any_call(*expected)
+                    self.assertEqual([c.args for c in run.call_args_list if c.args[:2] == ('systemctl', 'stop')], [expected])
+
     def test_limiter_install_failure_restores_config_and_service_without_resetting_db(self):
         import json
         import limits

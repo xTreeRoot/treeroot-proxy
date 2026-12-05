@@ -127,3 +127,7 @@ ssh -i private/ssh/id_ed25519 -o IdentitiesOnly=yes \
 ```
 
 密码和订阅见 `private/`，不在本文件列出。`private/snapshots/production-20261030/` 保存交付时完整面板/Xray/Caddy 配置、systemd 单元、logrotate 和文件哈希清单；更新后的状态以最新完整备份为准。
+
+## NAS 公网与远程挂载
+
+新增 `nas.treeroot.top`、TreeRoot“NAS 管控”菜单，以及受限SSH加密SMB连接包；入口、端口、合盖实测和未验收边界见 [NAS 使用与维护](NAS.md)。本次仅新增nas子域，不变更proxy或根域名。

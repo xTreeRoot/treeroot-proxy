@@ -22,16 +22,24 @@ import (
 )
 
 type config struct {
-	BaseURL    string `json:"base_url"`
-	DataDir    string `json:"data_dir"`
-	XrayConfig string `json:"xray_config"`
-	Xray       string `json:"xray_binary"`
-	XrayAPI    string `json:"xray_api"`
-	AccessLog  string `json:"access_log"`
-	WSPath     string `json:"ws_path"`
-	EgressDir  string `json:"egress_dir"`
-	SSHHost    string `json:"egress_ssh_host"`
-	KnownHosts string `json:"egress_known_hosts"`
+	BaseURL         string `json:"base_url"`
+	DataDir         string `json:"data_dir"`
+	XrayConfig      string `json:"xray_config"`
+	Xray            string `json:"xray_binary"`
+	XrayAPI         string `json:"xray_api"`
+	AccessLog       string `json:"access_log"`
+	WSPath          string `json:"ws_path"`
+	EgressDir       string `json:"egress_dir"`
+	SSHHost         string `json:"egress_ssh_host"`
+	KnownHosts      string `json:"egress_known_hosts"`
+	NASDomain       string `json:"nas_domain"`
+	NASUpstream     string `json:"nas_upstream"`
+	NASGateKey      string `json:"nas_gate_key"`
+	NASEnabled      bool   `json:"nas_enabled"`
+	NASSMBListen    string `json:"nas_smb_listen"`
+	NASSMBUpstream  string `json:"nas_smb_upstream"`
+	NASSMBEnabled   bool   `json:"nas_smb_enabled"`
+	NASMountArchive string `json:"nas_mount_archive"`
 }
 
 type panel struct {
@@ -53,6 +61,8 @@ type panel struct {
 	cpu                    [2]uint64
 	resourceAt             time.Time
 	resources              row
+	nasMountMu             sync.Mutex
+	nasMountConnections    map[net.Conn]struct{}
 }
 
 func loopback(address string) bool {
@@ -76,6 +86,9 @@ func readConfig(path string) (config, error) {
 	}
 	if cfg.EgressDir == "" {
 		cfg.EgressDir = filepath.Join(cfg.DataDir, "egress")
+	}
+	if err := validateNASConfig(cfg); err != nil {
+		return cfg, err
 	}
 	return cfg, nil
 }
@@ -141,6 +154,13 @@ func main() {
 		log.Fatal(err)
 	}
 	defer listener.Close()
+	if cfg.NASSMBListen != "" {
+		bridge, err := app.startNASMount(ctx)
+		if err != nil {
+			log.Fatal(err)
+		}
+		defer bridge.Close()
+	}
 	var workers sync.WaitGroup
 	if *limitListen != "" {
 		gateway, err := app.startLimits(ctx, *limitListen)

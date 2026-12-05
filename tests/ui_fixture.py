@@ -30,7 +30,7 @@ def main():
             'admin_password_hash': '', 'data_dir': str(data), 'initial_uuid': 'preview-only',
             'initial_token': 'preview-only', 'ws_path': '/preview-only', 'xray_config': str(xray),
             'xray_binary': str(fake), 'access_log': str(data / 'access.log'),
-            'egress_ssh_host': '192.0.2.1', 'egress_known_hosts': 'fixture-host-key'}))
+            'egress_ssh_host': '192.0.2.1', 'egress_known_hosts': 'fixture-host-key', 'nas_domain': 'nas.example.test', 'nas_upstream': '127.0.0.1:1', 'nas_gate_key': 'fixture-nas-gate-key-not-production-123456789', 'nas_enabled': True, 'nas_smb_enabled': True}))
         os.environ['TREEROOT_CONFIG'] = str(config)
         import app
         app.CONFIG['admin_password_hash'] = app.password_hash('preview-only')

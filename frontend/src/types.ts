@@ -1,4 +1,5 @@
 export type Page =
+	| "nas"
 	| "home"
   | "overview"
   | "egress-dashboard"

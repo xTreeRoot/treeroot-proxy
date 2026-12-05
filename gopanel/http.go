@@ -285,6 +285,7 @@ func (app *panel) routes() {
 	app.routesUsers()
 	app.routesEgress()
 	app.routesHome()
+	app.routesNAS()
 	app.route("GET /api/server", true, app.serverInfo)
 	app.route("GET /api/resources", true, app.resourceInfo)
 	for _, path := range []string{"/{$}", "/admin"} {

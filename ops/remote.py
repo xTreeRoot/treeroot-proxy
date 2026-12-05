@@ -132,9 +132,17 @@ def create_backup(public_ip, stop_services):
         for name in (*FILES, GO_BINARY):
             copy_file(APP / name, root / 'app' / name)
         if not (root / 'app/requirements.lock').exists():
-            freeze = run(str(APP / 'venv/bin/pip'), 'freeze').stdout.splitlines()
-            excluded = ('playwright==', 'greenlet==', 'pyee==')
-            (root / 'app/requirements.lock').write_text('\n'.join(v for v in freeze if not v.lower().startswith(excluded)) + '\n')
+            pip = APP / 'venv/bin/pip'
+            if pip.exists():
+                freeze = run(str(pip), 'freeze').stdout.splitlines()
+                excluded = ('playwright==', 'greenlet==', 'pyee==')
+                (root / 'app/requirements.lock').write_text('\n'.join(v for v in freeze if not v.lower().startswith(excluded)) + '\n')
+            elif (APP / GO_BINARY).is_file():
+                (root / 'python-fallback-unavailable.txt').write_text(
+                    'The live deployment is Go-only. No Python venv or installed Python dependency lock was present. '
+                    'The actual Go executable, web assets, configuration and database are included.\n')
+            else:
+                raise RuntimeError('Neither a Go executable nor Python fallback dependencies are available for backup')
         shutil.copytree('/var/lib/caddy', root / 'caddy', ignore=shutil.ignore_patterns('locks', '*.lock'))
         configuration = json.loads((root / 'config/panel.json').read_text())
         manifest = {
@@ -268,7 +276,8 @@ def check_candidate(staging):
         archives_before = (copy.execute('SELECT user_id,deleted_at FROM user_archives ORDER BY user_id').fetchall()
                            if copy.execute("SELECT 1 FROM sqlite_master WHERE name='user_archives' AND type='table'").fetchone()
                            else [])
-    configuration.update(data_dir=str(isolated), egress_dir=str(isolated / 'egress'))
+    configuration.update(data_dir=str(isolated), egress_dir=str(isolated / 'egress'),
+                         nas_smb_listen='', nas_mount_archive='')
     config_file = isolated / 'config.json'
     config_file.write_text(json.dumps(configuration))
     run('chown', '-R', 'treeroot:treeroot', str(isolated))
@@ -330,7 +339,11 @@ def go_update(archive, public_ip):
         if old_limit_enabled:
             (saved / 'enable-legacy-limiter').touch()
         try:
-            run('systemctl', 'stop', web, limiter)
+            stop_units = [web]
+            if subprocess.run(['systemctl', 'show', '-p', 'LoadState', '--value', limiter],
+                              capture_output=True, text=True, check=True).stdout.strip() != 'not-found':
+                stop_units.append(limiter)
+            run('systemctl', 'stop', *stop_units)
             for name in (GO_BINARY, *GO_ASSETS):
                 run('install', '-o', 'root', '-g', 'root', '-m', '0755' if name == GO_BINARY else '0644',
                     str(staging / name), str(APP / name))

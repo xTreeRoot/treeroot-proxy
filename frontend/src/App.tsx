@@ -46,6 +46,7 @@ import { RecordsPage } from "./pages/Records";
 import { SettingsPage } from "./pages/Settings";
 import { VpsPage } from "./pages/Vps";
 import { HomePage } from "./pages/Home";
+import { NasPage } from "./pages/Nas";
 
 export const navigation = [
   { id: "overview", label: "运行概览", icon: LayoutDashboard },
@@ -54,6 +55,7 @@ export const navigation = [
   { id: "users", label: "vps用户", icon: UsersIcon },
   { id: "activity", label: "代理流量记录", icon: Activity },
   { id: "home", label: "家庭网络", icon: Globe2 },
+  { id: "nas", label: "NAS 管控", icon: ServerCog },
   { id: "settings", label: "管理设置", icon: Settings },
   { id: "egress-dashboard", label: "出口流量大盘", icon: Globe2 },
   { id: "egress-records", label: "出口明细", icon: ListFilter },
@@ -479,6 +481,9 @@ function Workspace({
           </div>
         </header>
         <main ref={main} id="workspace" tabIndex={-1}>
+          <section hidden={page !== "nas"} aria-label="NAS 管控">
+            {(page === "nas" || visited.includes("nas")) && <NasPage active={page === "nas"} />}
+          </section>
           <section hidden={page !== "home"} aria-label="家庭网络">
             {(page === "home" || visited.includes("home")) && <HomePage active={page === "home"} />}
           </section>

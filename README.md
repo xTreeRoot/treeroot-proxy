@@ -95,3 +95,12 @@ TREEROOT_GO_PANEL_BIN="$PWD/work/treeroot-gopanel" .venv/bin/python -m unittest 
 `releases/` 是仓库内的完整源码备份，只留最新两版，包含来源提交与逐文件 SHA256，不含生产数据和秘密。先提交源码，再执行 `python3 ops/releases.py pack vYYYY.MM.DD.N --ref 源码提交` 并提交生成包。运行 `python3 ops/releases.py sync` 将两版同步到服务器 `/root/treeroot-ops/releases`。
 
 `python3 ops/manage.py cleanup` 查看旧源码包与缓存清理计划，`cleanup --apply` 执行。两份源码包验证通过后才允许清理；数据库、配置、证书、访问日志和完整运维备份保留。
+
+## NAS 公网与远程挂载
+
+新增 `nas.treeroot.top`、TreeRoot“NAS 管控”菜单，以及受限SSH加密SMB连接包；入口、端口、合盖实测和未验收边界见 [NAS 使用与维护](docs/NAS.md)。本次仅新增nas子域，不变更proxy或根域名。
+
+
+## OpenList Desktop 右键文件操作
+
+菜单范围、快捷键、手机入口、废纸篓恢复和ZIP限制见[NAS使用与维护](docs/NAS.md#桌面与文件管理)。文件菜单只执行当前用户权限；无法执行的Mac原生操作不做假按钮。
