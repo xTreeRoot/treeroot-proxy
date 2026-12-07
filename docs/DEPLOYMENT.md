@@ -169,3 +169,32 @@ python3 ops/manage.py status
 ## NAS 公网与远程挂载
 
 NAS域名、访问开关、加密SMB连接包、OpenList桌面右键和验收边界见 [NAS使用与维护](NAS.md)。保留当前Go-only运行时，不重新启用旧协议、旧限流服务或Python后端。
+
+## DDYS 的 Clash 直连规则（2026-12-07）
+
+Clash 规则模式下，模板最前面新增 22 条显式 `DIRECT`：`ddys.io`、`ddys.cloud`
+及已确认的视频 CDN 使用 `DOMAIN-SUFFIX`，同时覆盖图片、播放清单、密钥与分片的同域子域；
+二维码脚本只精确匹配共享域名 `cdn.jsdelivr.net`，不扩大到整个 `jsdelivr.net`。
+该共享主机上其他网站的资源也会直连，这是域名规则的适用范围。
+
+CDN 后缀为 `360zyx.vip`、`baofeng9.com`、`bfeng10.com`、`bfllvip.com`、
+`bvvvvvvv7f.com`、`bvvvvvvvvv1f.com`、`ddbbffcdn.com`、`fengbao14.com`、`fengbao8.com`、
+`kkzycdn.com`、`maowushi.com`、`modujx11.com`、`modujx15.com`、`modujx16.com`、
+`modujx17.com`、`ppqrrs.com`、`rrcdnbf2.com`、`rrcdnbf4.com`、`rrcdnbf6.com`。
+清单来自 DDYS NAS 研究记录，以及当日 49 个详情页面和多级 HLS 清单；包括页面之外的
+`bf.modujx*.com`、`vod.360zyx.vip` 与 `kkzycdn.com:65` 分片来源。不把 IMDb、社交分享链接、
+结构化数据里的网址当作自动加载依赖。
+
+当前请求域名和规则测试样本在 `tests/fixtures/ddys-request-hosts.json`。
+未来影片可能更换 CDN；域名列表不能保证未枚举影片及未来新域名也直连。
+部分 `ppqrrs.com` 清单当日直连超时，显式直连不等于视频源一定可用。
+
+生产修改复用 `/api/vps/subscription` 的 GET、POST `/preview`、PUT，带管理员会话、CSRF
+及当前 `revision`，只写 `state.clash_subscription_yaml`，不重启服务、不重置身份。
+保留已有自定义规则、`GEOIP,CN,DIRECT` 和最后的 `MATCH,美国自建`。
+本地 `subscription-template.json` 同步相同新增规则，供未发布模板的隔离实例及后续源码维护使用；
+已发布的生产模板以数据库状态为准，不能用默认模板覆盖它。
+
+下发后逐个检查所有启用用户的原订阅，节点与凭据须保持不变；用隔离 Mihomo 检查实际请求命中
+`DIRECT`，并检查非 DDYS 请求仍经原 VMess 节点出站。客户端需要刷新原订阅并保持规则模式；
+服务器不能强制刷新离线设备，Clash 全局代理模式也不会执行这些域名规则。
