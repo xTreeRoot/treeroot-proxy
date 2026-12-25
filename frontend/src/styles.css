@@ -401,7 +401,7 @@ main > section {
 }
 .resource-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 20px;
 }
 .metric {
@@ -1378,6 +1378,20 @@ meter::-moz-meter-bar {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+@media (min-width: 1201px) and (max-width: 1450px) {
+  .resource-grid {
+    gap: 12px;
+  }
+  .resource-grid .metric {
+    padding: 18px 14px;
+  }
+  .resource-grid .metric-value {
+    font-size: 23px;
+  }
+  .resource-grid .metric-note {
+    font-size: 10px;
+  }
+}
 @media (max-width: 1200px) {
   .app-shell {
     --sidebar-width: 228px;
@@ -1402,6 +1416,9 @@ meter::-moz-meter-bar {
   }
   .resource-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .resource-grid > :last-child {
+    grid-column: 1 / -1;
   }
   .metric {
     padding: 20px;

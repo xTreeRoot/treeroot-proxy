@@ -1,4 +1,4 @@
-import { Cpu, HardDrive, MemoryStick, Timer } from "lucide-react";
+import { ArrowLeftRight, Cpu, HardDrive, MemoryStick, Timer } from "lucide-react";
 import { Badge, Empty, Feedback, Metric, useRemote } from "../components";
 import { bytes, number } from "../lib";
 import type { Resources, Server } from "../types";
@@ -48,6 +48,7 @@ export function SystemPage({ active }: { active: boolean }) {
   const server = useRemote<Server>(["server"], "/server", active);
   const data = resources.data,
     info = server.data;
+  const traffic = data?.monthly_traffic;
   const crawler = info?.services.find(
     (item) => item.name === "socialcrawlerhub.service",
   );
@@ -154,6 +155,30 @@ export function SystemPage({ active }: { active: boolean }) {
               : "等待采样"
           }
           color="orange"
+        />
+        <Metric
+          icon={ArrowLeftRight}
+          label="剩余流量"
+          value={
+            traffic ? (
+              <span className={traffic.remaining_bytes < 0 ? "danger-text" : undefined}>
+                {(traffic.remaining_bytes / 1e9).toFixed(2)}
+                <small>GB</small>
+              </span>
+            ) : (
+              "—"
+            )
+          }
+          progress={
+            traffic
+              ? Math.min(100, (traffic.used_bytes / traffic.total_bytes) * 100)
+              : null
+          }
+          note={
+            traffic
+              ? `本月已用 ${(traffic.used_bytes / 1e9).toFixed(2)} / ${traffic.total_bytes / 1e9} GB`
+              : "等待采样"
+          }
         />
       </div>
       <Feedback

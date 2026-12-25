@@ -122,6 +122,11 @@ beforeEach(() => {
       }
       if (path === "/api/resources")
         return respond({
+          monthly_traffic: {
+            total_bytes: 500e9,
+            used_bytes: 512.34e9,
+            remaining_bytes: -12.34e9,
+          },
           cpu_percent: 12,
           cpu_cores: 2,
           memory: { used: 1e9, total: 4e9, percent: 25 },
@@ -262,6 +267,13 @@ describe("React page interactions", () => {
     await userEvent.click(screen.getByRole("button", { name: "登录" }));
     await screen.findByRole("navigation", { name: "主导航" });
     expect(requests.some((item) => item.path === "/api/resources")).toBe(true);
+  });
+  it("shows a negative monthly balance in decimal GB without capping usage", async () => {
+    mount();
+    const card = await screen.findByRole("article", { name: "剩余流量" });
+    await within(card).findByText("-12.34");
+    expect(within(card).getByText("本月已用 512.34 / 500 GB")).toBeTruthy();
+    expect(within(card).getByRole("progressbar").getAttribute("aria-valuenow")).toBe("100");
   });
   it("keeps user filters on return, paginates cards, and saves exact limit units", async () => {
     mount("users");

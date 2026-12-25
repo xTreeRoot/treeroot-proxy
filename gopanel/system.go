@@ -38,11 +38,11 @@ func usageInfo(total, used uint64) row {
 	return row{"total": total, "used": used, "percent": float64(used) * 100 / float64(total)}
 }
 
-func (app *panel) resourceInfo(_ http.ResponseWriter, _ *http.Request) (any, error) {
+func (app *panel) resourceInfo(_ http.ResponseWriter, r *http.Request) (any, error) {
 	app.systemMu.Lock()
 	defer app.systemMu.Unlock()
 	now := time.Now()
-	if now.Sub(app.resourceAt) < 4*time.Second {
+	if now.Sub(app.resourceAt) < 4*time.Second && app.resourceAt.Unix() >= monthStart(now.Unix()) {
 		return app.resources, nil
 	}
 	result := row{"sampled_at": now.Unix(), "cpu_percent": nil, "cpu_cores": runtime.NumCPU(), "load_average": nil, "memory": nil, "disk": nil, "uptime_seconds": nil}
@@ -76,6 +76,7 @@ func (app *panel) resourceInfo(_ http.ResponseWriter, _ *http.Request) (any, err
 	if uptime, err := strconv.ParseFloat(firstField(readText("/proc/uptime")), 64); err == nil {
 		result["uptime_seconds"] = int64(uptime)
 	}
+	result["monthly_traffic"] = app.monthlyTraffic(r.Context(), now.Unix())
 	app.resources, app.resourceAt = result, now
 	return result, nil
 }

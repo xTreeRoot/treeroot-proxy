@@ -150,6 +150,11 @@ export type RecordScope = {
   key: number;
 };
 export type Resources = {
+  monthly_traffic: {
+    total_bytes: number;
+    used_bytes: number;
+    remaining_bytes: number;
+  } | null;
   cpu_percent: number | null;
   cpu_cores: number;
   load_average: number[] | null;

@@ -171,6 +171,7 @@ func main() {
 	}
 	if *collect {
 		workers.Go(func() { app.collect(ctx) })
+		workers.Go(func() { app.collectTraffic(ctx) })
 	}
 	server := &http.Server{Handler: app, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second}
 	workers.Go(func() {
