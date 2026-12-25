@@ -1,6 +1,6 @@
 # TreeRoot 代理与管理后台
 
-管理网站：<https://proxy.treeroot.top>。当前服务器为 `186.244.200.45`，协议为 **VMess + WebSocket + TLS**。支持把链接导入 Mac/手机 Clash 以及 Shadowrocket。
+管理网站：<https://proxy.treeroot.top>。当前服务器为 `38.14.255.196`，协议为 **VMess + WebSocket + TLS**。支持把链接导入 Mac/手机 Clash 以及 Shadowrocket。
 
 本地维护目录：`/Users/xugenyin/file/treeroot-proxy`。后续修改、更新和迁移以此目录为准。
 
@@ -71,7 +71,7 @@ NODE_OPTIONS=--no-experimental-webstorage TREEROOT_GO_PANEL_BIN="$PWD/work/treer
 
 浏览器验收可运行 `python3 tests/ui_fixture.py`，在 `http://localhost:19994` 使用脚本内的测试账号；它在 `work/` 创建独立临时数据库，运行实际 Go 接口，不读取或改动生产数据。开发热更新用 `npm --prefix frontend run dev`，默认代理本机 `19992`，可先将该端口改为自己的测试后端端口。
 
-2026-10-30 已完成线上完整备份、备份哈希与 SQLite 校验，以及同版本真实更新：用户身份保留、流量不减少、Xray/Caddy 不重启。新机迁移脚本尚未在另一台 VPS 实机演练，迁移时仍须按文档先验证新机。
+2026-10-30 已完成线上完整备份、备份哈希与 SQLite 校验，以及同版本真实更新：用户身份保留、流量不减少、Xray/Caddy 不重启。2026-12-25 已完成新机迁移，使用线上运行包和独立站点备份，详见 [迁移记录](docs/MIGRATION.md)。
 
 ## 电脑出口
 

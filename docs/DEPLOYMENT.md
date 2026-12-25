@@ -67,7 +67,7 @@ python3 ops/manage.py backup
 仅日常数据库备份保留 7 份；完整备份位于 `/var/backups/treeroot`，不自动删除。
 原始访问日志、系统镜像、供应商设置、SSH 主机私钥和本机连接器私钥不在完整包内。
 新机脚本要求当前完整运行包，缺任意当前文件在改变目标状态前报错，不支持旧 Python 备份运行。
-新机迁移流程见 `MIGRATION.md`；尚无另一台新 VPS 的完整实机演练记录。
+2026-12-25 已实机迁移。多站点附属备份、受限 SSH 通道及恢复顺序见 `MIGRATION.md`。
 
 ## 当前接口和记账
 
@@ -88,7 +88,9 @@ Clash 模板保存在 SQLite `state.clash_subscription_yaml`，未发布时读�
 家庭程序必须提交当前 WAN `traffic` 样本；发布前已核实当前网关持续上报并已绑定独立身份。
 直连/VPS 的 nft WAN 计数口径与代理有效载荷不同，不能混加，详见 `HOME-GATEWAY.md`。
 
-## BBRx 网络拥塞控制
+## 原机 BBRx 网络拥塞控制
+
+2026-12-25 新机保留内核 BBR。以下为原机操作记录。
 
 2026-11-11 起使用独立拥塞控制模块 `bbrx`，上游为
 <https://github.com/nivrrex/bbrx>，固定源码提交与逐文件 SHA256 见

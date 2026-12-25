@@ -88,7 +88,7 @@ cfg.setdefault('nas_gate_key',secrets.token_urlsafe(48));cfg.setdefault('nas_ena
 candidate=p.with_suffix('.nas-next');candidate.write_text(json.dumps(cfg,ensure_ascii=False,indent=2)+'\n');candidate.chmod(stat.S_IMODE(old.st_mode));os.chown(candidate,old.st_uid,old.st_gid);os.replace(candidate,p)
 folder=Path('/var/lib/treeroot/nas');folder.mkdir(mode=0o750,exist_ok=True);os.chown(folder,0,grp.getgrnam('treeroot').gr_gid);folder.chmod(0o750)
 key=Path('/etc/ssh/ssh_host_ed25519_key.pub').read_text().split()
-print(json.dumps({'prepared':True,'backup':str(backup),'known_hosts':'186.244.200.45,nas.treeroot.top '+key[0]+' '+key[1]+'\n'}))
+print(json.dumps({'prepared':True,'backup':str(backup),'known_hosts':data['host']+',nas.treeroot.top '+key[0]+' '+key[1]+'\n'}))
 """
 
 
@@ -139,7 +139,7 @@ def prepare(args, config):
     nas_command(args, f'mkdir -p {NAS_DIR}; chmod 700 {NAS_DIR}; test -f {NAS_DIR}/id_ed25519 || ssh-keygen -q -t ed25519 -N "" -C treeroot-nas-relay -f {NAS_DIR}/id_ed25519; cat {NAS_DIR}/id_ed25519.pub')
     relay_public = nas_command(args, f'cat {NAS_DIR}/id_ed25519.pub')
     key, _ = client_bundle(config['host'], '')
-    result = remote(config, ROOT_PREPARE, {'relay_public': relay_public, 'mount_public': key.with_suffix('.pub').read_text().strip()})
+    result = remote(config, ROOT_PREPARE, {'host': config['host'], 'relay_public': relay_public, 'mount_public': key.with_suffix('.pub').read_text().strip()})
     _, archive = client_bundle(config['host'], result['known_hosts'])
     subprocess.run(scp(config, str(archive), config['ssh_user'] + '@' + config['host'] + ':/var/lib/treeroot/nas/TreeRoot-NAS-Mac.zip'), check=True)
     subprocess.run(ssh(config, 'chown root:treeroot /var/lib/treeroot/nas/TreeRoot-NAS-Mac.zip; chmod 640 /var/lib/treeroot/nas/TreeRoot-NAS-Mac.zip'), check=True)
@@ -155,8 +155,8 @@ if ! mkdir "$LOCK" 2>/dev/null; then
   mkdir "$LOCK" 2>/dev/null || exit 0
 fi
 echo $$ > "$LOCK/pid"
-exec /usr/bin/ssh -NT -o BatchMode=yes -o IdentitiesOnly=yes -o ExitOnForwardFailure=yes -o ConnectTimeout=12 -o ServerAliveInterval=20 -o ServerAliveCountMax=3 -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$DIR/known_hosts" -i "$DIR/id_ed25519" -R 127.0.0.1:19944:192.168.1.12:5244 -R 127.0.0.1:19945:192.168.1.12:445 treeroot-nas-relay@186.244.200.45
-'''
+exec /usr/bin/ssh -NT -o BatchMode=yes -o IdentitiesOnly=yes -o ExitOnForwardFailure=yes -o ConnectTimeout=12 -o ServerAliveInterval=20 -o ServerAliveCountMax=3 -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$DIR/known_hosts" -i "$DIR/id_ed25519" -R 127.0.0.1:19944:192.168.1.12:5244 -R 127.0.0.1:19945:192.168.1.12:445 treeroot-nas-relay@__VPS_HOST__
+'''.replace('__VPS_HOST__', config['host'])
     nas_command(args, f'cat > {NAS_DIR}/connect.sh; chmod 700 {NAS_DIR}/connect.sh', content=script)
     old = nas_command(args, 'crontab -l 2>/dev/null || true')
     backup = PRIVATE / 'nas-crontab.before';

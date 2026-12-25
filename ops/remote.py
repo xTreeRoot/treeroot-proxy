@@ -342,7 +342,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('command', choices=['status', 'backup', 'go-update', 'cleanup'])
     parser.add_argument('--apply', action='store_true', help='Apply the inspected cleanup plan')
-    parser.add_argument('--public-ip', default='186.244.200.45')
+    parser.add_argument('--public-ip', default='38.14.255.196')
     parser.add_argument('--archive')
     parser.add_argument('--stop-services', action='store_true')
     args = parser.parse_args()

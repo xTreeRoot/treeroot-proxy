@@ -1,27 +1,27 @@
 # 生产服务器信息
 
-基础资料核对日期：2026-10-30；内核与 TCP 状态于 2026-12-02 复核。配置可能随后续维护变化，以线上与最新备份为准。
+2026-12-25 已核对新机配置。配置可能随后续维护变化，以线上与最新备份为准。
 
 ## 基础资料
 
 | 项目 | 值 |
 | --- | --- |
 | 管理网站、订阅域名、TLS SNI | `https://proxy.treeroot.top` |
-| 公网 IPv4 | `186.244.200.45` |
-| SSH | `root@186.244.200.45`，TCP 22 |
-| 主机名 | `ser288843446808` |
+| 公网 IPv4 | `38.14.255.196` |
+| SSH | `root@38.14.255.196`，TCP 22 |
+| 主机名 | `ser778865943401` |
 | 系统 | Ubuntu 24.04.1 LTS，x86_64 |
-| 当前内核 | `6.8.0-151-generic`（2026-12-02 复核） |
-| CPU / 内存 / 根盘 | 2 vCPU / 3916 MiB / 39 GiB，交付时可用约 35 GiB |
-| CPU 型号 | Intel Xeon Gold 6133 @ 2.50 GHz，虚拟机 |
-| 网卡、私网 | `ens17`，`10.0.90.2/24`；公网地址经供应商映射，不直接显示在网卡上 |
-| 时区、时间同步 | `Etc/UTC`，NTP 同步正常 |
+| 当前内核 | `6.8.0-48-generic`（2026-12-25 复核） |
+| CPU / 内存 / 根盘 | 2 vCPU / 3916 MiB / 29 GiB |
+| CPU 型号 | Intel Xeon Gold 6138 @ 2.00 GHz，虚拟机 |
+| 网卡、私网 | `ens17`，`10.0.90.3/24`；公网地址经供应商映射，不直接显示在网卡上 |
+| 时区、时间同步 | `Asia/Shanghai`，NTP 同步正常 |
 | Xray / Caddy | `26.10.29` / `2.11.7` |
 | 代理协议 | VMess + WebSocket + TLS，443 |
 | UFW | 交付检查时 inactive；供应商侧防火墙设置未提供 |
 | 服务器供应商、控制台、订单、续费日 | 用户尚未提供，不能从 IP 推断 |
 
-服务器于 2026-11-28 北京时间 08:02 重启，已使用更新后的内核。后续若安排系统重启，应先备份，并在重启后核对代理、后台、定时器和实际 TCP 算法。
+后续若安排系统重启，应先备份，并在重启后核对代理、后台、定时器和实际 TCP 算法。
 
 ## 端口和请求流向
 
@@ -44,14 +44,14 @@ TLS 由 Caddy 向 Let's Encrypt 申请和自动续期；ACME 配置禁用了 TLS
 
 | 项目 | 值 |
 | --- | --- |
-| DNS 平台 | 阿里云云解析 |
+| DNS 平台 | Cloudflare 权威解析，阿里云同步 A 记录 |
 | 域名 / 主机记录 | `treeroot.top` / `proxy` |
-| 类型 / 值 / 线路 / TTL | A / `186.244.200.45` / default / 600 秒 |
+| 类型 / 值 / 线路 / TTL | A / `38.14.255.196` / default / 600 秒 |
 | RecordId | `2116072018348275712` |
-| NS | `dns3.hichina.com`、`dns4.hichina.com` |
+| NS | `raegan.ns.cloudflare.com`、`sri.ns.cloudflare.com` |
 | 本机 Alibaba CLI profile | `treeroot-dns`，OAuth |
 
-只允许针对这个子域名维护解析，保留根域名及其他记录。脚本使用官方 `alidns UpdateDomainRecord`。OAuth 授权属于当前 Mac 的阿里云 CLI，全局凭据不随项目迁移；过期时运行 `aliyun configure --profile treeroot-dns --mode OAuth` 重新授权。
+2026-12-25 两侧的 proxy、music、get、shanhai、nas 均已指向新机，auto 已删除。Cloudflare 均为仅 DNS，nas TTL 60 秒，其余 600 秒。阿里云 TTL 均为 600 秒。仅改阿里云不影响公网权威解析。脚本使用官方 `alidns UpdateDomainRecord`。OAuth 授权属于当前 Mac 的阿里云 CLI，全局凭据不随项目迁移；过期时运行 `aliyun configure --profile treeroot-dns --mode OAuth` 重新授权。
 
 ```bash
 aliyun alidns DescribeDomainRecordInfo --profile treeroot-dns --RecordId 2116072018348275712
@@ -93,9 +93,15 @@ aliyun alidns DescribeDomainRecordInfo --profile treeroot-dns --RecordId 2116072
 
 `xray.service` 的 Description 仍是历史文字“Personal VLESS REALITY proxy”，实际运行的是 VMess WS。判断协议应看真实配置和订阅。
 
-同机还运行独立的 SocialCrawlerHub 项目：Caddy 的 `get.treeroot.top` 站点反向代理到 `127.0.0.1:3789`；当前发布目录由 `/opt/SocialCrawlerHub` 链接到 `/opt/socialcrawlerhub/releases/` 下的版本目录。项目服务为 `socialcrawlerhub.service` 和 `socialcrawlerhub-browser.service`，数据库为 `mysql.service`。TreeRoot 面板仅读取这些单元的运行状态及 systemd 工作目录，不发布 SocialCrawlerHub 应用代码或配置。
+音乐服务由 `mb-server.service` 在回环地址 19047 提供，使用 `/opt/mb-server`、`/etc/mb-server` 和 `/var/lib/mb-server/mb.sqlite`。用 `https://music.treeroot.top/healthz` 验证。根路径返回 404。
+
+`shanhai` 使用 `/var/www/shanhai/publish/current`。旧机 SocialCrawlerHub 后端在切换前已停用，`get` 保留维护页（HTTP 502）和登录静态资源。新机未部署其后端。
+
+`treeroot-link.service` 通过 SSH 将旧机 NAS、同步、搜索和现有电脑出口端口接入新机。原机仍需在线，详见 [迁移记录](MIGRATION.md)。
 
 ## TCP 拥塞控制
+
+新机沿用内核 `bbr`，迁移时旧机实际为 `cubic`。以下为原机历史。
 
 2026-11-11 在 `6.8.0-48-generic` 内核启用 `bbrx`，队列仍为 `fq_codel`。
 源码固定为 `nivrrex/bbrx` 的 `7da9f7397f092d64a5837be624ff023821fd0929`，
@@ -114,10 +120,10 @@ aliyun alidns DescribeDomainRecordInfo --profile treeroot-dns --RecordId 2116072
 
 ## SSH 和私密资料
 
-已核验的 ED25519 主机指纹：
+用户授权首次信任并固定的新机 ED25519 指纹：
 
 ```text
-SHA256:QuItjScoojydH/jwDVsK0xmjtyACgUcZl9kgY29Az2c
+SHA256:royUJcWk9vsZS2Y4/Ecr03me/Dhqk09JTAQXLsN9N6I
 ```
 
 本项目 SSH 私钥为 `private/ssh/id_ed25519`，公钥已加入服务器 `/root/.ssh/authorized_keys`；保留原有授权条目。`private/ssh/known_hosts` 固定已验证主机密钥。服务器 `/etc/ssh/sshd_config.d/00-treeroot-maintenance.conf` 启用 `PubkeyAuthentication yes`，原来的密码登录与 root 登录保持开启。
@@ -127,11 +133,11 @@ SHA256:QuItjScoojydH/jwDVsK0xmjtyACgUcZl9kgY29Az2c
 ```bash
 ssh -i private/ssh/id_ed25519 -o IdentitiesOnly=yes \
   -o UserKnownHostsFile=private/ssh/known_hosts \
-  -o StrictHostKeyChecking=yes -p 22 root@186.244.200.45
+  -o StrictHostKeyChecking=yes -p 22 root@38.14.255.196
 ```
 
 密码和订阅见 `private/`，不在本文件列出。`private/snapshots/production-20261030/` 保存交付时完整面板/Xray/Caddy 配置、systemd 单元、logrotate 和文件哈希清单；更新后的状态以最新完整备份为准。
 
 ## NAS 公网与远程挂载
 
-新增 `nas.treeroot.top`、TreeRoot“NAS 管控”菜单，以及受限SSH加密SMB连接包；入口、端口、合盖实测和未验收边界见 [NAS 使用与维护](NAS.md)。本次仅新增nas子域，不变更proxy或根域名。
+新增 `nas.treeroot.top`、TreeRoot“NAS 管控”菜单，以及受限SSH加密SMB连接包；入口、端口、合盖实测和未验收边界见 [NAS 使用与维护](NAS.md)。

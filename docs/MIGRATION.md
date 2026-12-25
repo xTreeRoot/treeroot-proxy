@@ -4,6 +4,18 @@
 
 下面命令在 Mac 的本项目目录执行；标明“服务器内”的除外。涉及交互密码的步骤在终端里执行，不需要把新密码发到聊天。
 
+## 2026-12-25 生产迁移记录
+
+旧机 `186.244.200.45` 已将代理、管理页和音乐服务切至 `38.14.255.196`。下文单站点流程仅供参考，生产恢复还需以下步骤。
+
+- 旧机的 Caddy 同时托管多个站点。先在线备份和预验证，保留 Caddy，停旧面板后执行最后一次采集，再停旧 Xray。确认 WAL 无待提交内容后，经 SSH 增量同步最终 SQLite，核对整库 SHA256 和身份、账本。新机仅重建基线与日志游标，清理旧会话和登录尝试。旧机不再运行 Xray、面板、每日备份或音乐进程，Caddy 将旧地址的代理和音乐请求经 HTTPS 转到新机。
+- 新机运行包使用线上程序及校验过的 Xray/Caddy。站点配置还需恢复 Caddy 导入文件、静态目录、NAS 连接包及受限 SSH 配置。标准 TreeRoot 备份不包含这些附属文件。新机定时器使用显式 UTC 零点，保留北京时间 08:00–08:05 备份时段。
+- `mb-server.service` 使用独立的 SQLite。停写时已验证原文件未变化、WAL 为空，副本数据区一致。恢复要包含程序、发布目录、配置、服务及 drop-in。上线后通过 `/healthz` 检查。后续回退须先备份最新音乐库。
+- 阿里云主账号和 Cloudflare 的 proxy、music、get、shanhai、nas A 记录已同步，auto 已删除。Cloudflare 为权威 DNS。NAS 在 Cloudflare 的旧值为 `47.242.173.134`，不能把所有记录一律回退到旧 VPS。DNS 快照只保存在本机 `private/move1225/`。
+- 保留旧 VPS。NAS 设备、搜索与既有电脑的 SSH 通道仍落在旧机。新机 `treeroot-link.service` 通过旧机私网地址接入 18819、19944、19945、19947、19948、21001、21002，反向提供本机 19946、19991 给旧机。仅监听回环地址，禁止公网直开。设备改连并核实新机主机密钥后，才能移除兼容通道。回退前须解除冲突的反向监听。
+- 本机 `private/backups/` 保存当天 TreeRoot 在线包、旧机最终包、新机上线包、`sites-20261225-final.tar.gz` 与 `music-online.tar.gz`。服务启动后产生的新数据优先，不能直接覆盖为旧快照。首次恢复应重建受限 SSH 信任和隧道，按当前主机指纹更新 NAS 连接包。不得复制系统 SSH 主机私钥。
+- 验收覆盖两台 IP 的原订阅、Mihomo 出口、HTTPS、静态资源和音乐健康接口。管理账号记录保持一致，本机旧登录资料未通过认证。NAS 验证了网页和挂载包 SSH 通道，未做访达实际挂载。get 的后端在切换前已禁用，首页仍返回 HTTP 502 维护页。
+
 ## 1. 准备新机器和客户端
 
 - 选择干净的 **Ubuntu 24.04 x86_64 / amd64** VPS，有公网 IPv4 和 root SSH。ARM 或其他发行版需要另行适配。
@@ -89,7 +101,7 @@ python3 ops/manage.py --host "$NEW_IP" status
 python3 ops/manage.py dns --ip "$NEW_IP"
 ```
 
-这只更新阿里云现有 `proxy` A 记录，RecordId `2116072018348275712`。不会改根域名，也不会修改本地 `deploy/server.json`。
+还需在 Cloudflare 同步受影响的记录并核查权威应答。此命令只更新阿里云现有 `proxy` A 记录，RecordId `2116072018348275712`。不会改根域名，也不会修改本地 `deploy/server.json`。
 
 CLI 授权失效时在这台 Mac 重新授权：
 
@@ -141,7 +153,7 @@ systemctl start treeroot-backup.timer
 Mac 上恢复 DNS：
 
 ```bash
-python3 ops/manage.py dns --ip 186.244.200.45
+python3 ops/manage.py dns --ip "$OLD_IP"
 ```
 
 若已经改过 `deploy/server.json`，同时改回旧 IP。用 SSH 连接旧机时按 `docs/SERVER.md` 的命令，不能误连到新机。
@@ -152,4 +164,4 @@ python3 ops/manage.py dns --ip 186.244.200.45
 
 ## 验证范围
 
-当前已验证线上完整备份、同版本更新和迁移数据转换，尚无另一台新 VPS 可实机演练新机安装。购买新机后按本流程先预验证，再执行最终停服与 DNS 切换。
+2026-12-25 在新 VPS 上完成了多站点适配后的实机迁移。原版单站点 bootstrap 未单独实测。

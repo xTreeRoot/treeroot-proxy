@@ -149,7 +149,7 @@ func backup() (backupInfo, error) {
 	if e != nil {
 		return result, e
 	}
-	manifest := map[string]any{"format": 1, "created_at_utc": stamp, "public_ip": "186.244.200.45", "domain": "proxy.treeroot.top", "stopped_for_migration": false, "xray": strings.Split(string(xray), "\n")[0], "caddy": strings.TrimSpace(string(caddy)), "sha256": hashes}
+	manifest := map[string]any{"format": 1, "created_at_utc": stamp, "public_ip": "38.14.255.196", "domain": "proxy.treeroot.top", "stopped_for_migration": false, "xray": strings.Split(string(xray), "\n")[0], "caddy": strings.TrimSpace(string(caddy)), "sha256": hashes}
 	if e = writeJSON(filepath.Join(dir, "manifest.json"), manifest); e != nil {
 		return result, e
 	}

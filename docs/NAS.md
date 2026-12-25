@@ -12,6 +12,10 @@
 
 连接包包含专用受限 SSH 密钥，不要转发或公开。连接器会安装当前用户 LaunchAgent，登录桌面后自动运行，掉线重连。“断开连接.command”停止当前通道。公司网络必须允许 SSH TCP22；本机1445被占用时需先处理冲突。公司 Mac 的实际挂载仍需在那台电脑执行并输入系统密码，不能以维护机协议测试替代。
 
+## 2026-12-25 迁移
+
+新机网页与 SSH 入口均为 `nas.treeroot.top`。原 Mac 挂载包固定旧机主机密钥，需要从 NAS 管控页重新下载并运行连接包。已保留原受限挂载身份。旧机继续接收 NAS 的反向连接，新机通过 `treeroot-link.service` 转接。两个入口之间的端口关系见 [迁移记录](MIGRATION.md)。
+
 ## 路径和流向
 
 网页走 VPS Caddy HTTPS → Go `/api/nas/gate` 开关鉴权 → VPS loopback19944 → NAS反向SSH → OpenList5244。Caddy直接传输文件，避免面板10秒请求超时截断大文件。OpenList仍使用原有登录和文件权限，不恢复旧数据。
@@ -42,7 +46,7 @@ SMB走公司Mac loopback1445 → 专用SSH账号 → VPS loopback19946 Go桥 →
 
 在项目目录运行 `python3 ops/manage.py status`；标准更新仍为 `python3 ops/manage.py go-update`。Go-only机器没有旧 `treeroot-limits.service` 时不再尝试停止不存在的服务；候选实例禁用生产NAS桥监听和私有包读取。失败恢复旧程序及单元，保留最新数据库和新增state。
 
-`python3 ops/nas.py dns`仅维护nas子域A记录；`python3 ops/nas.py publish`备份、校验并reload Caddy。不要重复执行prepare轮换正在使用的密钥，不要把私有配置打印到日志。
+`python3 ops/nas.py dns`仅维护阿里云 nas 子域 A 记录。公网以 Cloudflare 为准。旧版 publish 会替换整个 NAS 区块，不可用于现行多路由配置。不要重复执行prepare轮换正在使用的密钥，不要把私有配置打印到日志。
 
 NAS网页故障先分开检查：NAS5244、VPS19944、Go开关、DNS/TLS。SMB检查NAS445、VPS19945/19946、公司Mac1445，再查系统SMB授权；不通过修改原系统密码解决。
 
