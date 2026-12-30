@@ -19,7 +19,7 @@ import {
   useCardPage,
   useRemote,
 } from "../components";
-import { bytes, number, proxyQuery, speed } from "../lib";
+import { bytes, number, proxyQuery, shanghaiMonth, speed } from "../lib";
 import { useState } from "react";
 import { UserIdentity, UserStatus } from "./Users";
 import type { ProxyOverview, Rates, Trend, User } from "../types";
@@ -53,14 +53,15 @@ export function ProxyPage({
     rates = live.error ? undefined : live.data;
   const visible = users.filter((user) => !filter || String(user.id) === filter);
   const paging = useCardPage(visible, filter);
-  const now = new Date(),
-    earliest = new Date(Date.now() - 31 * 86400000);
+  const timestamp = Date.now(),
+    now = shanghaiMonth(timestamp),
+    earliest = shanghaiMonth(timestamp - 31 * 86400000);
   const years = Array.from(
-    { length: now.getFullYear() - earliest.getFullYear() + 1 },
-    (_, i) => now.getFullYear() - i,
+    { length: now.year - earliest.year + 1 },
+    (_, i) => now.year - i,
   );
   const days = trend.month
-    ? new Date(Number(trend.year), Number(trend.month), 0).getDate()
+    ? new Date(Date.UTC(Number(trend.year), Number(trend.month), 0)).getUTCDate()
     : 0;
   const range = trend.year
     ? `${trend.year} 年${trend.month ? ` ${trend.month} 月` : ""}${trend.day ? ` ${trend.day} 日` : ""}`
@@ -71,7 +72,7 @@ export function ProxyPage({
       [key]: value,
       ...(key === "year"
         ? {
-            month: value === String(now.getFullYear()) ? String(now.getMonth() + 1) : "",
+            month: value === String(now.year) ? String(now.month) : "",
             day: "",
           }
         : key === "month"

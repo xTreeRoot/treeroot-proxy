@@ -285,7 +285,8 @@ func (app *panel) collectAccess(ctx context.Context) error {
 			domain := string(host[:min(len(host), 253)])
 			ts := unixNow()
 			if len(line) >= 19 {
-				if parsed, err := time.Parse("2006/01/02 15:04:05", line[:19]); err == nil {
+				// Xray writes the host’s local wall clock without an offset.
+				if parsed, err := time.ParseInLocation("2006/01/02 15:04:05", line[:19], time.Local); err == nil {
 					ts = parsed.Unix()
 				}
 			}

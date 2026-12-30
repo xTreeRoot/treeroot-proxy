@@ -1,6 +1,7 @@
 import { Space, Switch } from "antd";
 import { useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, Download, RefreshCw, Copy } from "lucide-react";
+import { date } from "../lib";
 import { request, write } from "../api";
 import { Badge, Button, Feedback, useRemote, useTask, useUI } from "../components";
 
@@ -35,7 +36,7 @@ export function NasPage({ active }: { active: boolean }) {
           <div className="server-detail"><dt>网页入口</dt><dd>{value.url ? <a href={value.url} target="_blank" rel="noreferrer">{value.url}</a> : "—"}</dd></div>
           <div className="server-detail"><dt>Mac 挂载地址</dt><dd><code>{value.mount_url}</code></dd></div>
           <div className="server-detail"><dt>延迟</dt><dd>{value.latency_ms == null ? "—" : `${value.latency_ms} ms`}</dd></div>
-          <div className="server-detail"><dt>检查时间</dt><dd>{new Date(value.checked_at * 1000).toLocaleString("zh-CN")}</dd></div>
+          <div className="server-detail"><dt>检查时间</dt><dd>{date(value.checked_at, true)}</dd></div>
         </dl>
         <Space wrap>
           <Button disabled={!!pending} onClick={() => status.refetch()}><RefreshCw size={15} />检测</Button>

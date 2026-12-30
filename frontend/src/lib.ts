@@ -1,5 +1,20 @@
 import type { Trend } from "./types";
 
+export const displayTimeZone = "Asia/Shanghai";
+const calendar = new Intl.DateTimeFormat("en-US", {
+  timeZone: displayTimeZone,
+  year: "numeric",
+  month: "numeric",
+});
+
+export function shanghaiMonth(timestamp: number) {
+  const parts = calendar.formatToParts(timestamp);
+  return {
+    year: Number(parts.find((p) => p.type === "year")?.value),
+    month: Number(parts.find((p) => p.type === "month")?.value),
+  };
+}
+
 export function bytes(value: number | null | undefined) {
   if (value == null || !Number.isFinite(value)) return "—";
   if (value < 1024) return Math.round(value) + " B";
@@ -17,6 +32,7 @@ export const number = (value?: number) =>
 export const date = (value: number | null | undefined, full = false) =>
   value
     ? new Date(value * 1000).toLocaleString("zh-CN", {
+        timeZone: displayTimeZone,
         ...(full ? { year: "numeric" } : {}),
         month: "2-digit",
         day: "2-digit",
@@ -31,8 +47,7 @@ export const successRate = (connections: number, succeeded: number) =>
 export const period = (value: string) => (value === "168" ? "168" : "24");
 export function proxyQuery(user: string, trend: Trend) {
   const params = new URLSearchParams({
-    time_zone:
-      Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Shanghai",
+    time_zone: displayTimeZone,
   });
   if (user) params.set("user_id", user);
   for (const [key, value] of Object.entries(trend))
@@ -66,11 +81,13 @@ export function trendDate(
   const stamp = new Date(value * 1000);
   if (granularity === "hour" && !full && daySelected)
     return stamp.toLocaleTimeString("zh-CN", {
+      timeZone: displayTimeZone,
       hour: "2-digit",
       minute: "2-digit",
       hour12: false,
     });
   const label = stamp.toLocaleString("zh-CN", {
+    timeZone: displayTimeZone,
     month: "2-digit",
     ...(granularity !== "month" ? { day: "2-digit" } : {}),
     ...(granularity === "hour"

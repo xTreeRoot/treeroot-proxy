@@ -1,6 +1,6 @@
 import { ArrowLeftRight, Cpu, HardDrive, MemoryStick, Timer } from "lucide-react";
 import { Badge, Empty, Feedback, Metric, useRemote } from "../components";
-import { bytes, number } from "../lib";
+import { bytes, displayTimeZone, number } from "../lib";
 import type { Resources, Server } from "../types";
 
 const services: Record<string, string> = {
@@ -150,6 +150,7 @@ export function SystemPage({ active }: { active: boolean }) {
           note={
             data?.sampled_at
               ? new Date(data.sampled_at * 1000).toLocaleTimeString("zh-CN", {
+                  timeZone: displayTimeZone,
                   hour12: false,
                 })
               : "等待采样"

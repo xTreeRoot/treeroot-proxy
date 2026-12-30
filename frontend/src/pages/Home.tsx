@@ -5,7 +5,7 @@ import type { ModalProps } from "antd";
 import { Plus, RotateCcw, Settings2 } from "lucide-react";
 import { api, write } from "../api";
 import { Feedback, useRemote, useTask, useUI } from "../components";
-import { bytes } from "../lib";
+import { bytes, date } from "../lib";
 import { HomeDashboard } from "./HomeDashboard";
 
 type Device = {mac:string;name:string;ip:string;online:boolean;last_seen:number;lease_expires:number;upload:number;download:number};
@@ -19,7 +19,7 @@ type WiFiBand={enabled:boolean;ssid:string;secured:boolean;channel:number};
 type WiFiSettings={unified:boolean;band2:WiFiBand;band5:WiFiBand;key2?:string;key5?:string};
 type WiFiStatus=WiFiSettings&{online:boolean;guest_supported:boolean};
 type RulePreview={config:Config;changes:{operation:string;line:string}[];source?:string};
-const time=(value:number)=>value?new Date(value*1000).toLocaleString():"—";
+const time=(value:number)=>date(value, true);
 const actions=[{label:"直连",value:"direct"},{label:"VPS 节点",value:"proxy"},{label:"禁止访问",value:"reject"}];
 const resultNames:Record<string,string>={pending:"等待网关",running:"执行中",success:"成功",failed:"失败",expired:"已过期",cancelled:"已取消"};
 const taskNames:Record<string,string>={"proxy.restart":"重启家庭代理","gateway.reboot":"重启家庭网关","diagnostics":"刷新诊断","backup.create":"备份家庭配置","backup.restore":"恢复家庭配置","wifi.set":"修改 Wi-Fi","wifi.restart":"重启无线","ap.reboot":"重启 Wi-Fi AP"};
